@@ -1,0 +1,14 @@
+diff --git a/tools/libs/vchan/init.c b/tools/libs/vchan/init.c
+index a081dd4c9a..272c4973fc 100644
+--- a/tools/libs/vchan/init.c
++++ b/tools/libs/vchan/init.c
+@@ -43,7 +43,9 @@
+ #include <xenstore.h>
+ #include <xen/xen.h>
+ #include <xen/sys/evtchn.h>
++#ifndef __FreeBSD__
+ #include <xen/sys/gntalloc.h>
++#endif // __FreeBSD__
+ #include <xen/sys/gntdev.h>
+ #include <libxenvchan.h>
+ #include <xen-tools/common-macros.h>

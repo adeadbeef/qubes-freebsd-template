@@ -1,0 +1,12 @@
+[submodule "deps/xen"]
+	path = deps/xen
+	url = https://xenbits.xen.org/git-http/xen.git
+	branch = 077419f04a3125c58dcf9724c954f98d1e927392
+[submodule "deps/qubes-core-vchan-xen"]
+	path = deps/qubes-core-vchan-xen
+	url = https://github.com/QubesOS/qubes-core-vchan-xen.git
+	branch = ff48831740a4019309cb5ea19856c9ef9631d502
+[submodule "deps/qubes-core-qubesdb"]
+	path = deps/qubes-core-qubesdb
+	url = https://github.com/QubesOS/qubes-core-qubesdb.git
+	branch = 1fa254da20df96444ecc1428e647a6a0b596148c

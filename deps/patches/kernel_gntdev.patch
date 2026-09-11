@@ -1,0 +1,4 @@
+909c909
+< 		    arg->index < gmap->file_index + gmap->count * PAGE_SIZE) {
+---
+> 		    arg->index - gmap->file_index < (uint64_t)gmap->count * PAGE_SIZE) {
