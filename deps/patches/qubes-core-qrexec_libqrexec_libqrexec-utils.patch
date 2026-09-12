@@ -1,0 +1,15 @@
+diff --git a/libqrexec/libqrexec-utils.h b/libqrexec/libqrexec-utils.h
+index ab0fcfe..25e34b2 100644
+--- a/libqrexec/libqrexec-utils.h
++++ b/libqrexec/libqrexec-utils.h
+@@ -23,6 +23,10 @@
+ #ifndef LIBQREXEC_UTILS_H
+ #define LIBQREXEC_UTILS_H
+ 
++#ifdef __FreeBSD__
++#include <poll.h>
++#endif // __FreeBSD__
++
+ #ifndef _POSIX_C_SOURCE
+ #define _POSIX_C_SOURCE 200809L
+ #endif

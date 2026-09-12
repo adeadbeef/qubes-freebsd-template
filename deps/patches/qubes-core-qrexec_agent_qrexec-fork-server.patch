@@ -1,0 +1,15 @@
+diff --git a/agent/qrexec-fork-server.c b/agent/qrexec-fork-server.c
+index 0abd696..05a9377 100644
+--- a/agent/qrexec-fork-server.c
++++ b/agent/qrexec-fork-server.c
+@@ -34,6 +34,10 @@
+ #include "libqrexec-utils.h"
+ #include "qrexec-agent.h"
+ 
++#ifdef __FreeBSD__
++#include <libgen.h> // basename()
++#endif // __FreeBSD__
++
+ extern char **environ;
+ const bool qrexec_is_fork_server = true;
+ 

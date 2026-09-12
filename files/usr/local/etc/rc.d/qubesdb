@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubesdb-daemon
+# REQUIRE: netif
+# KEYWORD: nojail
+
+. /etc/rc.subr
+
+name="qubesdb"
+desc="Qubesdb daemon"
+rcvar="qubesdb_enable"
+command="/usr/local/bin/qubesdb-daemon"
+start_cmd="qubesdb_start"
+stop_cmd="qubesdb_stop"
+
+qubesdb_start()
+{
+	install -d -m 0600 /var/log/qubes
+	"$command" 0
+}
+
+qubesdb_stop() {
+	kill "$(cat /var/run/qubesdb.pid)"
+}
+
+load_rc_config $name
+
+run_rc_command $*

@@ -10,3 +10,6 @@
 	path = deps/qubes-core-qubesdb
 	url = https://github.com/QubesOS/qubes-core-qubesdb.git
 	branch = 1fa254da20df96444ecc1428e647a6a0b596148c
+[submodule "deps/qubes-core-qrexec"]
+	path = deps/qubes-core-qrexec
+	url = https://github.com/QubesOS/qubes-core-qrexec.git

@@ -1,0 +1,27 @@
+diff --git a/agent/qrexec-agent.c b/agent/qrexec-agent.c
+index 94fa05c..0109d90 100644
+--- a/agent/qrexec-agent.c
++++ b/agent/qrexec-agent.c
+@@ -47,6 +47,10 @@
+ #include "libqrexec-utils.h"
+ #include "qrexec-agent.h"
+ 
++#ifdef __FreeBSD__
++extern char **environ;
++#endif // __FreeBSD__
++
+ struct connection_info {
+     int pid; /* pid of child process handling the data */
+     int fd;  /* socket to the process handling the data (wait for EOF here) */
+@@ -388,7 +392,11 @@ static int my_sd_notify(int unset_environment, const char *state) {
+         return -1;
+     }
+ 
++#ifdef __FreeBSD__
++    if (connect(fd, (struct sockaddr *)&addr, SUN_LEN(&addr)) == -1) {
++#else
+     if (connect(fd, &addr, sizeof(addr)) == -1) {
++#endif // __FreeBSD__
+         PERROR("sd_notify connect");
+         goto out;
+     }
