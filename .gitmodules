@@ -13,3 +13,11 @@
 [submodule "deps/qubes-core-qrexec"]
 	path = deps/qubes-core-qrexec
 	url = https://github.com/QubesOS/qubes-core-qrexec.git
+[submodule "deps/qubes-linux-utils"]
+	path = deps/qubes-linux-utils
+	url = https://github.com/QubesOS/qubes-linux-utils.git
+	branch = 5d1cc40f13e0c8829883a0ed48031fed5b8cb656
+[submodule "deps/qubes-core-agent-linux"]
+	path = deps/qubes-core-agent-linux
+	url = https://github.com/QubesOS/qubes-core-agent-linux.git
+	branch = e160f794ba4ec996fa61e4db3ba7a71a8eeee312

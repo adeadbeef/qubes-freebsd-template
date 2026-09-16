@@ -1,0 +1,17 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubes_sysinit
+# REQUIRE: qubes_early_vmconfig
+
+. /etc/rc.subr
+
+name="qubes_sysinit"
+desc="Qubes core init"
+rcvar="${name}_enable"
+command="/usr/lib/qubes/sysinit"
+
+load_rc_config $name
+
+run_rc_command $*

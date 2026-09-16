@@ -2,7 +2,9 @@ PREFIX=$(CURDIR)/build-root/usr/local
 LIBDIR=$(PREFIX)/lib
 BINDIR=$(PREFIX)/bin
 INCLUDEDIR=$(PREFIX)/include
+
 QUBESLIBDIR=$(CURDIR)/build-root/usr/lib/qubes
+QUBESRPCCMDDIR=$(CURDIR)/build-root/etc/qubes-rpc/
 
 CC=clang
 
@@ -111,9 +113,122 @@ install-qubes-core-qrexec: qubes-core-qrexec
 		./qubes-core-qrexec/libqrexec/libqrexec-utils.so.4 \
 		$(LIBDIR)
 
+.PHONY: qubes-linux-utils
+qubes-linux-utils:
+	# install -m 644 ./patches/qubes-linux-utils_qrexec-lib_Makefile.android ./qubes-linux-utils/qrexec-lib/Makefile.android
+	# cd ./qubes-linux-utils/ && \
+	# 	git apply ./../patches/qubes-linux-utils_qrexec-lib_unicode-allowlist-table.c
+
+	$(MAKE) -C ./qubes-linux-utils/qrexec-lib/ unicode-generator
+	cd ./qubes-linux-utils/qrexec-lib/ \
+		&& LDFLAGS='-L$(LIBDIR)' PKG_CONFIG_PATH='$(LIBDIR)/pkgconfig' $(MAKE) \
+			CC=$(CC) LIBDIR=$(LIBDIR) INCLUDEDIR=$(INCLUDEDIR) \
+			CFLAGS='-I. -Wall -Wextra -Werror -fPIC'
+	$(MAKE) -C ./qubes-linux-utils/qrexec-lib/ install LIBDIR=$(LIBDIR) INCLUDEDIR=$(INCLUDEDIR)
+
+	CFLAGS='-DUSE_XENSTORE_H -I$(INCLUDEDIR)' \
+	       $(MAKE) -C ./qubes-linux-utils/qmemman/ meminfo-writer CC=$(CC) LDFLAGS='-L$(LIBDIR)'
+	install -m 755 ./qubes-linux-utils/qmemman/meminfo-writer $(BINDIR)
+
+.PHONY: qubes-core-agent-linux
+qubes-core-agent-linux: qubes-linux-utils
+	CFLAGS='-I$(INCLUDEDIR) -Wall -Wextra -Werror -Wno-unused-command-line-argument -Wno-unused-but-set-variable -fPIC' \
+		$(MAKE) -C ./qubes-core-agent-linux/qubes-rpc/ \
+			CC=$(CC) LDFLAGS='-L$(LIBDIR) -lutil'
+
+	install -d -m 0755 $(QUBESLIBDIR)/init/
+	# mkdir -p $(QUBESRPCCMDDIR)
+	# mkdir -p $(PREFIX)/etc/qubes/suspend-pre.d
+	# mkdir -p $(PREFIX)/etc/qubes/suspend-post.d
+	# mkdir -p $(PREFIX)/etc/qubes/post-install.d
+
+	# ln -s qvm-open-in-vm $(DESTDIR)$(BINDIR)/qvm-open-in-dvm
+	cd ./qubes-core-agent-linux/qubes-rpc/ && \
+		install \
+			qubes-open \
+			qvm-open-in-vm \
+			qvm-run-vm \
+			qvm-sync-clock \
+			qvm-copy \
+			$(BINDIR)
+
+	cd $(BINDIR) && \
+		ln -sf qvm-copy qvm-move-to-vm && \
+		ln -sf qvm-copy qvm-move && \
+		ln -sf qvm-copy qvm-copy-to-vm
+
+	cd ./qubes-core-agent-linux/qubes-rpc/ && \
+		install \
+			prepare-suspend \
+			resize-rootfs \
+			qfile-agent \
+			qopen-in-vm \
+			qrun-in-vm \
+			qubes-sync-clock \
+			tar2qfile \
+			vm-file-editor \
+			xdg-icon \
+			qvm-template-repo-query \
+			qubes-fs-tree-check \
+			qvm-copy-to-vm.gnome \
+			$(QUBESLIBDIR)
+
+	cd $(QUBESLIBDIR) && \
+		ln -sf qvm-copy-to-vm.gnome qvm-move-to-vm.gnome && \
+		ln -sf qvm-copy-to-vm.gnome qvm-copy-to-vm.kde && \
+		ln -sf qvm-copy-to-vm.gnome qvm-move-to-vm.kde
+
+	# Install qfile-unpacker as SUID, because it will fail to receive
+	# files from other vm.
+	install -m 4755 ./qubes-core-agent-linux/qubes-rpc/qfile-unpacker $(QUBESLIBDIR)
+	# This version isn't confined by SELinux, so it supports other
+	# home directories.
+	install -m 4755 ./qubes-core-agent-linux/qubes-rpc/qfile-unpacker $(BINDIR)
+	cd ./qubes-core-agent-linux/qubes-rpc/ && \
+		install \
+			qubes.Filecopy qubes.OpenInVM qubes.VMShell \
+			qubes.VMRootShell \
+			qubes.VMExec \
+			qubes.OpenURL \
+			qubes.SuspendPre qubes.SuspendPost qubes.GetAppmenus \
+			qubes.SuspendPreAll \
+			qubes.SuspendPostAll \
+			qubes.WaitForSession \
+			qubes.DetachPciDevice \
+			qubes.Backup qubes.Restore \
+			qubes.RegisterBackupLocation \
+			qubes.RestoreById \
+			qubes.SelectFile qubes.SelectDirectory \
+			qubes.GetImageRGBA \
+			qubes.SetDateTime \
+			qubes.InstallUpdatesGUI \
+			qubes.ResizeDisk \
+			qubes.StartApp \
+			qubes.PostInstall \
+			qubes.GetDate \
+			qubes.ShowInTerminal \
+			qubes.TemplateSearch \
+			qubes.TemplateDownload \
+			$(QUBESRPCCMDDIR)
+
+	cd $(QUBESRPCCMDDIR) && \
+		ln -sf qubes.VMExec qubes.VMExecGUI && \
+		ln -sf /dev/tcp/127.0.0.1 qubes.ConnectTCP && \
+		ln -sf /dev/tcp/127.0.0.1/8082 qubes.UpdatesProxy
+
+	install ./qubes-core-agent-linux/network/qvm-connect-tcp $(BINDIR)
+	install ./qubes-core-agent-linux/init/functions $(QUBESLIBDIR)/init/
+	install ./qubes-core-agent-linux/init/setup-rwdev.sh $(QUBESLIBDIR)/init/
+
+	install ./qubes-core-agent-linux/vm-systemd/qubes-early-vm-config.sh $(QUBESLIBDIR)/init/
+
+	# set symlinks at runtime
+	# rm $(QUBESRPCCMDDIR)/qubes.UpdatesProxy
+	# rm $(QUBESRPCCMDDIR)/qubes.ConnectTCP
+
 .PHONY: make-dirs
 make-dirs:
-	install -d -m 0755 $(LIBDIR) $(BINDIR) $(INCLUDEDIR) $(QUBESLIBDIR)
+	install -d -m 0755 $(LIBDIR) $(BINDIR) $(INCLUDEDIR) $(QUBESLIBDIR) $(QUBESRPCCMDDIR)
 
 .PHONY: clean
 clean:
@@ -127,4 +242,5 @@ all: make-dirs \
 	install-xen-libs \
 	install-qubes-vchan \
 	install-qubesdb \
-	install-qubes-core-qrexec
+	install-qubes-core-qrexec \
+	qubes-core-agent-linux

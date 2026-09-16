@@ -1,0 +1,23 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubes_early_vmconfig
+# REQUIRE: FILESYSTEMS qubesdb
+
+. /etc/rc.subr
+
+name="qubes_early_vmconfig"
+desc="Qubes core config"
+rcvar="${name}_enable"
+command="/usr/lib/qubes/init/qubes-early-vm-config.sh"
+start_cmd="qubes_start"
+
+qubes_start() {
+	export PATH="$PATH":/usr/local/bin
+	"$command"
+}
+
+load_rc_config $name
+
+run_rc_command $*

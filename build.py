@@ -10,15 +10,26 @@ from pathlib import Path
 import requests
 
 DEFAULT_ARCH = "amd64"
-DEFAULT_KERNELCONF = "GENERIC"
+DEFAULT_KERNELCONF = "QUBES"
 REPRODUCIBLE_EPOCH = datetime.datetime.fromisoformat("1970-01-01 00:00:00")
 
 MAP_OWNERS = {
     "0:0": [
         "/usr/local",
         "/usr/local/*",
+        "/usr/local/bin/*",
+        "/usr/local/etc/*",
+        "/usr/local/etc/rc.d/*",
+        "/usr/lib/qubes",
+        "/usr/lib/qubes/*",
+        "/etc/*",
     ],
 }
+
+PKGS = [
+    "bash",
+    "devel/icu",
+]
 
 
 class Config:
@@ -166,6 +177,16 @@ def fetch_kernel_src(config: Config):
         )
         subprocess.run(
             [
+                "sudo",
+                "cp",
+                config.curdir.joinpath("kernel/QUBES"),
+                config.kernel_src_dir.joinpath(f"sys/{DEFAULT_ARCH}/conf"),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "sudo",
                 "patch",
                 config.kernel_src_dir.joinpath("sys/dev/xen/gntdev/gntdev.c"),
                 config.curdir.joinpath("kernel/gntdev.patch"),
@@ -197,7 +218,7 @@ def compile_kernel(config: Config, kernel_out: Path):
                 f"MAKEOBJDIRPREFIX={config.kernel_obj_dir.absolute()}",
                 "make",
                 "buildkernel",
-                f"KERNELCONF={DEFAULT_KERNELCONF}",
+                f"KERNCONF={DEFAULT_KERNELCONF}",
                 "-DNO_MODULES",
                 f"-j{ncpu}",
             ],
@@ -332,6 +353,82 @@ def build_rootfs(config: Config, rootfs_out: Path):
                 subprocess.run(
                     [
                         "sudo",
+                        "cp",
+                        "/etc/resolv.conf",
+                        Path(tmpdir).joinpath("etc"),
+                    ],
+                    check=True,
+                )
+
+                try:
+                    subprocess.run(
+                        [
+                            "sudo",
+                            "pkg",
+                            "--chroot",
+                            tmpdir,
+                            "install",
+                            "--yes",
+                        ]
+                        + PKGS,
+                        check=True,
+                    )
+                finally:
+                    subprocess.run(
+                        [
+                            "sudo",
+                            "rm",
+                            Path(tmpdir).joinpath("etc/resolv.conf"),
+                        ],
+                        check=False,
+                    )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "pw",
+                        "-R",
+                        tmpdir,
+                        "groupadd",
+                        "qubes",
+                    ],
+                    check=True,
+                )
+                subprocess.run(
+                    [
+                        "sudo",
+                        "pw",
+                        "-R",
+                        tmpdir,
+                        "useradd",
+                        "-n",
+                        "user",
+                        "-G",
+                        "qubes",
+                        "-m",
+                        "-M",
+                        "700",
+                        "-w",
+                        "no",
+                    ],
+                    check=True,
+                )
+
+                # quirks
+                subprocess.run(
+                    [
+                        "sudo",
+                        "ln",
+                        "-sf",
+                        "/usr/local/bin/bash",
+                        Path(tmpdir).joinpath("bin/bash"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
                         "rsync",
                         "-a",
                         "--xattrs",
@@ -366,12 +463,15 @@ def build_rootfs(config: Config, rootfs_out: Path):
                 for pair, patterns in MAP_OWNERS.items():
                     for pattern in patterns:
                         path = str(Path(tmpdir).joinpath(pattern.lstrip("/")))
-                        subprocess.run([
-                            "sudo",
-                            "sh",
-                            "-c",
-                            f"chown {pair} {path}",
-                        ], check=True)
+                        subprocess.run(
+                            [
+                                "sudo",
+                                "sh",
+                                "-c",
+                                f"chown {pair} {path}",
+                            ],
+                            check=True,
+                        )
 
             # subprocess.run(
             #     ["sudo", "find", ".", "-type", "l", "-exec", "touch", "--date", str(REPRODUCIBLE_EPOCH), "--no-dereference", "{}", ";"],

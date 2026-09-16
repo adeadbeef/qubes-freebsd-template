@@ -1,2 +1,4 @@
 # Device                Mountpoint      FStype  Options         Dump    Pass#
 /dev/xbd2		none		swap	sw		0	0
+procfs			/proc		procfs	defaults	0	0
+none			/dev/fd		fdescfs	defaults	0	0
