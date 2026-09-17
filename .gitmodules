@@ -21,3 +21,11 @@
 	path = deps/qubes-core-agent-linux
 	url = https://github.com/QubesOS/qubes-core-agent-linux.git
 	branch = e160f794ba4ec996fa61e4db3ba7a71a8eeee312
+[submodule "deps/qubes-gui-agent-linux"]
+	path = deps/qubes-gui-agent-linux
+	url = https://github.com/QubesOS/qubes-gui-agent-linux.git
+	branch = e081fa35ce94bc3f33ff7b4b7590236831d4eedb
+[submodule "deps/qubes-gui-common"]
+	path = deps/qubes-gui-common
+	url = https://github.com/QubesOS/qubes-gui-common.git
+	branch = d15181d09806b632615e072581e3768bc6dc5eef

@@ -1,10 +1,11 @@
-PREFIX=$(CURDIR)/build-root/usr/local
+ROOTDIR=$(CURDIR)/build-root
+PREFIX=$(ROOTDIR)/usr/local
 LIBDIR=$(PREFIX)/lib
 BINDIR=$(PREFIX)/bin
 INCLUDEDIR=$(PREFIX)/include
 
-QUBESLIBDIR=$(CURDIR)/build-root/usr/lib/qubes
-QUBESRPCCMDDIR=$(CURDIR)/build-root/etc/qubes-rpc/
+QUBESLIBDIR=$(ROOTDIR)/usr/lib/qubes
+QUBESRPCCMDDIR=$(ROOTDIR)/etc/qubes-rpc/
 
 CC=clang
 
@@ -55,7 +56,7 @@ install-qubes-vchan: qubes-vchan
 
 .PHONY: qubes-vchan
 qubes-vchan:
-	CFLAGS='-I$(PREFIX)/include -DHAVE_XC_DOMAIN_GETINFO_SINGLE' \
+	CFLAGS='-I$(INCLUDEDIR) -DHAVE_XC_DOMAIN_GETINFO_SINGLE' \
 		PREFIX=$(PREFIX) \
 		$(MAKE) -C ./qubes-core-vchan-xen/ all LDFLAGS='-L$(LIBDIR)' CC=$(CC)
 
@@ -226,15 +227,90 @@ qubes-core-agent-linux: qubes-linux-utils
 	# rm $(QUBESRPCCMDDIR)/qubes.UpdatesProxy
 	# rm $(QUBESRPCCMDDIR)/qubes.ConnectTCP
 
+.PHONY: qubes-gui
+qubes-gui:
+	PKG_CONFIG_PATH='$(LIBDIR)/pkgconfig' \
+		$(MAKE) -C ./qubes-gui-agent-linux \
+			gui-agent/qubes-gui \
+			gui-agent/qubes-gui-runuser \
+			xf86-input-mfndev/src/.libs/qubes_drv.so \
+			xf86-video-dummy/src/.libs/dummyqbs_drv.so \
+			xf86-qubes-common/libxf86-qubes-common.so \
+		CC=$(CC) \
+		CFLAGS='-I. -I$(INCLUDEDIR)/vchan-xen/ -I../include -I$(INCLUDEDIR) -I/usr/local/include -I$(CURDIR)/qubes-gui-common/include -Wall -Wextra -Werror -Wno-unused-parameter -Wno-missing-field-initializers -Wno-sign-compare -Wno-unused-variable -Wno-unused-but-set-variable -fPIC' \
+		LDFLAGS="-L$(LIBDIR) -L/usr/local/lib" \
+
+install-gui: qubes-gui
+	cd qubes-gui-agent-linux && \
+		install gui-agent/qubes-gui $(ROOTDIR)/usr/bin/qubes-gui && \
+		install gui-agent/qubes-gui-runuser $(ROOTDIR)/usr/bin/qubes-gui-runuser && \
+		install -d $(ROOTDIR)/etc/qubes/post-install.d && \
+		install -m 0755 appvm-scripts/etc/qubes/post-install.d/20-qubes-guivm-gui-agent.sh \
+			$(ROOTDIR)/etc/qubes/post-install.d/20-qubes-guivm-gui-agent.sh && \
+		install appvm-scripts/usrbin/qubes-session \
+			$(ROOTDIR)/usr/bin/qubes-session && \
+		install appvm-scripts/usrbin/qubes-run-xorg \
+			$(ROOTDIR)/usr/bin/qubes-run-xorg && \
+		install appvm-scripts/usrbin/qubes-run-xephyr \
+			$(ROOTDIR)/usr/bin/qubes-run-xephyr && \
+		install appvm-scripts/usrbin/qubes-start-xephyr \
+			$(ROOTDIR)/usr/bin/qubes-start-xephyr && \
+		install appvm-scripts/usrbin/qubes-run-x11vnc \
+			$(ROOTDIR)/usr/bin/qubes-run-x11vnc && \
+		install appvm-scripts/usrbin/qubes-change-keyboard-layout \
+			$(ROOTDIR)/usr/bin/qubes-change-keyboard-layout && \
+		install appvm-scripts/usrbin/qubes-set-monitor-layout \
+			$(ROOTDIR)/usr/bin/qubes-set-monitor-layout && \
+		install xf86-qubes-common/libxf86-qubes-common.so \
+			$(LIBDIR)/libxf86-qubes-common.so && \
+		install xf86-input-mfndev/src/.libs/qubes_drv.so \
+			$(LIBDIR)/xorg/modules/drivers/qubes_drv.so && \
+		install xf86-video-dummy/src/.libs/dummyqbs_drv.so \
+			$(LIBDIR)/xorg/modules/drivers/dummyqbs_drv.so && \
+		install -m 0644 appvm-scripts/etc/X11/xorg-qubes.conf.template \
+			$(ROOTDIR)/etc/X11/xorg-qubes.conf.template && \
+		install -m 0644 appvm-scripts/etc/X11/xorg-qubes-x11vnc.conf.template \
+			$(ROOTDIR)/etc/X11/xorg-qubes-x11vnc.conf.template && \
+		install -m 0644 appvm-scripts/etc/profile.d/qubes-gui.sh \
+			$(ROOTDIR)/etc/profile.d/qubes-gui.sh && \
+		install -m 0644 appvm-scripts/etc/profile.d/qubes-gui.csh \
+			$(ROOTDIR)/etc/profile.d/qubes-gui.csh && \
+		ln -sf ../../usr/bin/qubes-set-monitor-layout \
+			$(ROOTDIR)/etc/qubes-rpc/qubes.SetMonitorLayout && \
+		ln -sf ../../usr/bin/qubes-start-xephyr \
+			$(ROOTDIR)/etc/qubes-rpc/qubes.GuiVMSession && \
+		install window-icon-updater/icon-sender \
+			$(ROOTDIR)/usr/lib/qubes/icon-sender && \
+		install -m 0644 window-icon-updater/qubes-icon-sender.desktop \
+			$(ROOTDIR)/etc/xdg/autostart/qubes-icon-sender.desktop && \
+		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop \
+			$(ROOTDIR)/etc/xdg/autostart/qubes-qrexec-fork-server.desktop && \
+		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-keymap.desktop \
+			$(ROOTDIR)/etc/xdg/autostart/qubes-keymap.desktop && \
+		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-gtk4-workarounds.desktop \
+			$(ROOTDIR)/etc/xdg/autostart/qubes-gtk4-workarounds.desktop && \
+		install appvm-scripts/usr/lib/qubes/qubes-gui-agent-pre.sh \
+			$(ROOTDIR)/usr/lib/qubes/qubes-gui-agent-pre.sh && \
+		install appvm-scripts/usr/lib/qubes/qubes-keymap.sh \
+			$(ROOTDIR)/usr/lib/qubes/qubes-keymap.sh && \
+		install appvm-scripts/usr/lib/qubes/qubes-xorg-wrapper \
+			$(ROOTDIR)/usr/lib/qubes/qubes-xorg-wrapper && \
+		install appvm-scripts/usr/lib/qubes/gtk4-workarounds.sh \
+			$(ROOTDIR)/usr/lib/qubes/gtk4-workarounds.sh
+
 .PHONY: make-dirs
 make-dirs:
-	install -d -m 0755 $(LIBDIR) $(BINDIR) $(INCLUDEDIR) $(QUBESLIBDIR) $(QUBESRPCCMDDIR)
+	install -d -m 0755 \
+		$(LIBDIR) $(BINDIR) $(INCLUDEDIR) $(QUBESLIBDIR) $(QUBESRPCCMDDIR) \
+		$(ROOTDIR)/usr/bin $(ROOTDIR)/etc/xdg/autostart $(ROOTDIR)/etc/X11 \
+		$(ROOTDIR)/etc/profile.d $(LIBDIR)/xorg/modules/drivers
 
 .PHONY: clean
 clean:
 	$(MAKE) -C ./qubes-core-qubesdb clean
 	$(MAKE) -C ./qubes-core-vchan-xen clean
 	$(MAKE) -C ./qubes-core-qrexec clean
+	$(MAKE) -C ./qubes-gui-agent-linux clean
 	$(MAKE) -C ./xen clean || true
 	rm -rf ./build-root/
 
@@ -243,4 +319,5 @@ all: make-dirs \
 	install-qubes-vchan \
 	install-qubesdb \
 	install-qubes-core-qrexec \
-	qubes-core-agent-linux
+	qubes-core-agent-linux \
+	install-gui

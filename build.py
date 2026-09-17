@@ -29,6 +29,7 @@ MAP_OWNERS = {
 PKGS = [
     "bash",
     "devel/icu",
+    "xorg",
 ]
 
 
@@ -353,6 +354,22 @@ def build_rootfs(config: Config, rootfs_out: Path):
                 subprocess.run(
                     [
                         "sudo",
+                        "rsync",
+                        "-a",
+                        "--xattrs",
+                        "--acls",
+                        "--perms",
+                        "--stats",
+                        "--human-readable",
+                        str(config.kernel_src_dir).rstrip("/") + "/",
+                        Path(tmpdir).joinpath("usr/src"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
                         "cp",
                         "/etc/resolv.conf",
                         Path(tmpdir).joinpath("etc"),
@@ -422,6 +439,51 @@ def build_rootfs(config: Config, rootfs_out: Path):
                         "-sf",
                         "/usr/local/bin/bash",
                         Path(tmpdir).joinpath("bin/bash"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "ln",
+                        "-sf",
+                        "/usr/local/bin/Xorg",
+                        Path(tmpdir).joinpath("usr/bin/X"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "ln",
+                        "-sf",
+                        "/usr/local/bin/xinit",
+                        Path(tmpdir).joinpath("usr/bin/xinit"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "install",
+                        "-d",
+                        "-m",
+                        "755",
+                        Path(tmpdir).joinpath("etc/X11/xinit"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "ln",
+                        "-sf",
+                        "/usr/bin/qubes-session",
+                        Path(tmpdir).joinpath("etc/X11/xinit/xinitrc"),
                     ],
                     check=True,
                 )

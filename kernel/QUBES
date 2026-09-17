@@ -14,4 +14,8 @@ options         KDB
 options         KDB_TRACE
 options         DDB
 options 	DEBUG_MEMGUARD
+options		GDB
+options 	INET
+options 	DEBUGNET
+options 	NETGDB
 makeoptions     DEBUG=-g

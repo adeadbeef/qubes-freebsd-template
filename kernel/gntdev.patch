@@ -1,4 +1,177 @@
-909c909
+264a265
+> 
+265a267,268
+> 		uint8_t keep = 0;
+> 
+271,280c274,284
+< 				if (gnttab_query_foreign_access(gref->gref_id))
+< 					continue;
+< 				if (gnttab_end_foreign_access_ref(gref->gref_id)
+< 				    == 0)
+< 					continue;
+< 				gnttab_free_grant_reference(gref->gref_id);
+< 			}
+< 			vm_page_unwire_noq(gref->page);
+< 			vm_page_free(gref->page);
+< 			gref->page = NULL;
+---
+> 				if (gnttab_query_foreign_access(gref->gref_id) || gnttab_end_foreign_access_ref(gref->gref_id) == 0) {
+> 					keep = 1;
+> 				} else {
+> 					gnttab_free_grant_reference(gref->gref_id);
+> 				}
+> 			}
+> 			if (keep == 0) {
+> 				vm_page_unwire_noq(gref->page);
+> 				vm_page_free(gref->page);
+> 				gref->page = NULL;
+> 			}
+282c286
+< 		if (gref->page == NULL) {
+---
+> 		if (keep == 0 && gref && gref->page == NULL) {
+315d318
+< 	mtx_lock(&priv_user->user_data_lock);
+324d326
+< 	mtx_unlock(&priv_user->user_data_lock);
+341c343
+< 	uint32_t i;
+---
+> 	uint32_t i, j;
+344c346
+< 	struct gntdev_gref *grefs;
+---
+> 	struct gntdev_gref **grefs;
+361,362c363,365
+< 	/* Allocate grefs. */
+< 	grefs = malloc(sizeof(*grefs) * arg->count, M_GNTDEV, M_WAITOK);
+---
+> 	grefs = malloc(sizeof(*grefs) * arg->count, M_GNTDEV, M_WAITOK | M_ZERO);
+> 	if (grefs == NULL)
+> 		return (ENOMEM);
+365,368c368,378
+< 		grefs[i].file_index = file_offset + i * PAGE_SIZE;
+< 		grefs[i].gref_id = GRANT_REF_INVALID;
+< 		grefs[i].notify = NULL;
+< 		grefs[i].page = vm_page_alloc_noobj(VM_ALLOC_WIRED |
+---
+> 		/* Allocate grefs. */
+> 		grefs[i] = malloc(sizeof(**grefs), M_GNTDEV, M_WAITOK | M_ZERO);
+> 		if (grefs[i] == NULL) {
+> 			free(grefs, M_GNTDEV);
+> 			return (ENOMEM);
+> 		}
+> 
+> 		grefs[i]->file_index = file_offset + i * PAGE_SIZE;
+> 		grefs[i]->gref_id = GRANT_REF_INVALID;
+> 		grefs[i]->notify = NULL;
+> 		grefs[i]->page = vm_page_alloc_noobj(VM_ALLOC_WIRED |
+370c380
+< 		if (grefs[i].page == NULL) {
+---
+> 		if (grefs[i]->page == NULL) {
+372a383
+> 			i++;
+375c386
+< 		grefs[i].page->valid = VM_PAGE_BITS_ALL;
+---
+> 		grefs[i]->page->valid = VM_PAGE_BITS_ALL;
+378,379c389,390
+< 			(VM_PAGE_TO_PHYS(grefs[i].page) >> PAGE_SHIFT),
+< 			readonly, &grefs[i].gref_id);
+---
+> 			(VM_PAGE_TO_PHYS(grefs[i]->page) >> PAGE_SHIFT),
+> 			readonly, &grefs[i]->gref_id);
+388,389c399,400
+< 	for (i = 0; error == 0 && i < arg->count; i++) {
+< 		if (suword32(&arg->gref_ids[i], grefs[i].gref_id) != 0)
+---
+> 	for (j = 0; error == 0 && j < arg->count; j++) {
+> 		if (suword32(&arg->gref_ids[j], grefs[j]->gref_id) != 0)
+401c412
+< 		for (i = 0; i < arg->count; i++)
+---
+> 		for (j = 0; j < i; j++) {
+403c414,415
+< 			    &grefs[i], gref_next.list);
+---
+> 			    grefs[j], gref_next.list);
+> 		}
+404a417,418
+> 
+> 		free(grefs, M_GNTDEV);
+413,414c427,429
+< 	for (i = 0; i < arg->count; i++)
+< 		RB_INSERT(gref_tree_head, &priv_user->gref_tree, &grefs[i]);
+---
+> 	for (i = 0; i < arg->count; i++) {
+> 		RB_INSERT(gref_tree_head, &priv_user->gref_tree, grefs[i]);
+> 	}
+416a432,433
+> 	free(grefs, M_GNTDEV);
+> 
+437a455
+> 	mtx_lock(&priv_user->user_data_lock);
+446d463
+< 	mtx_lock(&priv_user->user_data_lock);
+518c535
+< 			if (gmap->notify)
+---
+> 			if (gmap->notify) {
+519a537
+> 			}
+546d563
+< 	mtx_lock(&priv_user->user_data_lock);
+548d564
+< 	mtx_unlock(&priv_user->user_data_lock);
+692a709
+> 	mtx_lock(&priv_user->user_data_lock);
+699,700d715
+< 	mtx_lock(&priv_user->user_data_lock);
+< 	mtx_lock(&cleanup_data.to_kill_gmaps_mtx);
+701a717
+> 	mtx_lock(&cleanup_data.to_kill_gmaps_mtx);
+887a904
+> 	struct notify_data *notify;
+895a913,916
+> 	notify = malloc(sizeof(*gmap->notify), M_GNTDEV, M_WAITOK | M_ZERO);
+> 	if (notify == NULL)
+> 		return (ENOMEM);
+> 
+896a918,919
+> 
+> 	mtx_lock(&priv_user->user_data_lock);
+900,902c923,926
+< 			gref->notify = malloc(sizeof(*arg), M_GNTDEV,
+< 			    M_WAITOK | M_ZERO);
+< 		return (copy_notify_helper(gref->notify, arg));
+---
+> 			gref->notify = notify;
+> 		error = copy_notify_helper(gref->notify, arg);
+> 		mtx_unlock(&priv_user->user_data_lock);
+> 		return (error);
+906d929
+< 	mtx_lock(&priv_user->user_data_lock);
+909c932
 < 		    arg->index < gmap->file_index + gmap->count * PAGE_SIZE) {
 ---
 > 		    arg->index - gmap->file_index < (uint64_t)gmap->count * PAGE_SIZE) {
+911,912c934
+< 				gmap->notify = malloc(sizeof(*arg), M_GNTDEV,
+< 				    M_WAITOK | M_ZERO);
+---
+> 				gmap->notify = notify;
+916a939
+> 
+917a941,943
+> 
+> 	if (error == EINVAL)
+> 		free(notify, M_GNTDEV);
+1206a1233
+> 	mtx_lock(&priv_user->user_data_lock);
+1207a1235
+> 	mtx_unlock(&priv_user->user_data_lock);
+1212a1241
+> 	mtx_lock(&priv_user->user_data_lock);
+1213a1243
+> 	mtx_unlock(&priv_user->user_data_lock);
