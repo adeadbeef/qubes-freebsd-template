@@ -1,0 +1,22 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubes_mount_dirs
+# REQUIRE: FILESYSTEMS
+
+. /etc/rc.subr
+
+name="qubes_mount_dirs"
+desc="Qubes mount dirs"
+rcvar="${name}_enable"
+command="/usr/lib/qubes/init/mount-dirs.sh"
+start_cmd="qubes_start"
+
+qubes_start() {
+	/usr/bin/env PATH="$PATH":/usr/local/bin "$command"
+}
+
+load_rc_config $name
+
+run_rc_command $*

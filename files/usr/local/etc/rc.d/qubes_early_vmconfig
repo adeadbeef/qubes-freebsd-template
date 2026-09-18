@@ -14,8 +14,7 @@ command="/usr/lib/qubes/init/qubes-early-vm-config.sh"
 start_cmd="qubes_start"
 
 qubes_start() {
-	export PATH="$PATH":/usr/local/bin
-	"$command"
+	/usr/bin/env PATH="$PATH":/usr/local/bin "$command"
 }
 
 load_rc_config $name

@@ -13,16 +13,14 @@ desc="Qubes qrexec agent"
 rcvar="${name}_enable"
 command="/usr/local/bin/qrexec-agent"
 start_cmd="qrexec_start"
-stop_cmd="qrexec_stop"
-pidfile="/var/run/qubes-qrexec-agent.pid"
+pidfile="/var/run/${name}.pid"
 
 qrexec_start()
 {
-	/usr/sbin/daemon --child-pidfile "$pidfile" "$command"
-}
-
-qrexec_stop() {
-	[ -f "$pidfile" ] && kill "$(cat ${pidfile})"
+	/usr/sbin/daemon \
+		--syslog \
+		--child-pidfile "$pidfile" \
+		"$command"
 }
 
 load_rc_config $name

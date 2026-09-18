@@ -60,6 +60,10 @@ if [ -z "$INTERFACE" ]; then
     exit 1
 fi
 
+while ! /usr/local/bin/qubesdb-list / >/dev/null 2>&1; do
+    sleep .2
+done
+
 if [ "$ACTION" == "add" ]; then
     MAC="$(get_mac_from_iface "$INTERFACE")"
     prefix="/net-config/$MAC/"

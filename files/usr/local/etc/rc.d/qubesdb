@@ -13,18 +13,13 @@ desc="Qubesdb daemon"
 rcvar="${name}_enable"
 command="/usr/local/bin/qubesdb-daemon"
 start_cmd="qubesdb_start"
-stop_cmd="qubesdb_stop"
-pidfile="/var/run/qubesdb.pid"
+pidfile="/var/run/${name}.pid"
 
 qubesdb_start()
 {
 	install -d -m 0600 /var/log/qubes
 	install -d -m 0775 -o root -g qubes /var/run/qubes
 	"$command" 0
-}
-
-qubesdb_stop() {
-	[ -f "$pidfile" ] && kill "$(cat ${pidfile})"
 }
 
 load_rc_config $name

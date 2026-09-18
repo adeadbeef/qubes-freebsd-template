@@ -15,6 +15,9 @@ REPRODUCIBLE_EPOCH = datetime.datetime.fromisoformat("1970-01-01 00:00:00")
 
 MAP_OWNERS = {
     "0:0": [
+        "/",
+        "/*",
+        "/usr/*",
         "/usr/local",
         "/usr/local/*",
         "/usr/local/bin/*",
@@ -30,7 +33,15 @@ PKGS = [
     "bash",
     "devel/icu",
     "xorg",
+    "gawk",
+    "python3",
+    "py312-dbus",
+    "py312-pyxdg",
+    "py312-pygobject",
+    "py312-setuptools",
 ]
+
+PIP_PKGS = []
 
 
 class Config:
@@ -45,7 +56,7 @@ class Config:
             base_dir.joinpath("kernel").joinpath(self.freebsd_version).joinpath("obj")
         )
         self.base_src_dir = base_dir.joinpath("base").joinpath(self.freebsd_version)
-        self.curdir = Path(os.path.dirname(__file__))
+        self.curdir = Path(os.path.dirname(__file__)).absolute()
 
     def should_rebuild_kernel(self) -> bool:
         return True
@@ -133,6 +144,8 @@ class Mountpoint:
 
     def __exit__(self, *_):
         if self.mounted:
+            if subprocess.run(["sudo", "sync"], check=False).returncode != 0:
+                print("[warn] sync failed")
             subprocess.run(["sudo", "umount", str(self.mountpoint)], check=True)
             self.mounted = False
         return False
@@ -176,6 +189,9 @@ def fetch_kernel_src(config: Config):
             config.kernel_src_dir,
             2,
         )
+
+    guard_file = config.kernel_src_dir.joinpath(".completed")
+    if not guard_file.exists():
         subprocess.run(
             [
                 "sudo",
@@ -195,6 +211,9 @@ def fetch_kernel_src(config: Config):
             check=True,
         )
 
+        with open(guard_file, "wb"):
+            pass
+
 
 def fetch_base_src(config: Config):
     if not config.base_src_dir.exists():
@@ -204,6 +223,83 @@ def fetch_base_src(config: Config):
             f"https://download.freebsd.org/releases/amd64/amd64/{config.freebsd_version}-RELEASE/base.txz",
             config.base_src_dir,
             0,
+        )
+
+    guard_file = config.base_src_dir.joinpath(".completed")
+    if not guard_file.exists():
+        subprocess.run([
+            "sudo",
+            "chown",
+            "0",
+            config.base_src_dir,
+        ], check=True)
+
+        subprocess.run(
+            [
+                "sudo",
+                "cp",
+                "/etc/resolv.conf",
+                config.base_src_dir.joinpath("etc"),
+            ],
+            check=True,
+        )
+
+        try:
+            if PKGS:
+                subprocess.run(
+                    [
+                        "sudo",
+                        "pkg",
+                        "--chroot",
+                        config.base_src_dir,
+                        "install",
+                        "--yes",
+                    ]
+                    + PKGS,
+                    check=True,
+                )
+
+            subprocess.run(
+                [
+                    "sudo",
+                    "chroot",
+                    config.base_src_dir,
+                    "python3",
+                    "-m",
+                    "ensurepip",
+                ],
+                check=True,
+            )
+
+            if PIP_PKGS:
+                subprocess.run(
+                    [
+                        "sudo",
+                        "chroot",
+                        config.base_src_dir,
+                        "pip3",
+                        "install",
+                    ]
+                    + PIP_PKGS,
+                    check=True,
+                )
+        finally:
+            subprocess.run(
+                [
+                    "sudo",
+                    "rm",
+                    config.base_src_dir.joinpath("etc/resolv.conf"),
+                ],
+                check=False,
+            )
+
+        subprocess.run(
+            [
+                "sudo",
+                "touch",
+                guard_file,
+            ],
+            check=True,
         )
 
 
@@ -370,35 +466,64 @@ def build_rootfs(config: Config, rootfs_out: Path):
                 subprocess.run(
                     [
                         "sudo",
-                        "cp",
-                        "/etc/resolv.conf",
-                        Path(tmpdir).joinpath("etc"),
+                        "rsync",
+                        "-a",
+                        "--xattrs",
+                        "--acls",
+                        "--perms",
+                        "--stats",
+                        "--human-readable",
+                        str(config.curdir.joinpath("deps/qubes-core-qubesdb")).rstrip(
+                            "/"
+                        )
+                        + "/",
+                        Path(tmpdir).joinpath("tmp/qubes-core-qubesdb"),
                     ],
                     check=True,
                 )
 
-                try:
-                    subprocess.run(
-                        [
-                            "sudo",
-                            "pkg",
-                            "--chroot",
-                            tmpdir,
-                            "install",
-                            "--yes",
-                        ]
-                        + PKGS,
-                        check=True,
-                    )
-                finally:
-                    subprocess.run(
-                        [
-                            "sudo",
-                            "rm",
-                            Path(tmpdir).joinpath("etc/resolv.conf"),
-                        ],
-                        check=False,
-                    )
+                subprocess.run(
+                    [
+                        "sudo",
+                        "rsync",
+                        "-a",
+                        "--xattrs",
+                        "--acls",
+                        "--perms",
+                        "--stats",
+                        "--human-readable",
+                        str(
+                            config.curdir.joinpath("deps/qubes-core-agent-linux")
+                        ).rstrip("/")
+                        + "/",
+                        Path(tmpdir).joinpath("tmp/qubes-core-agent-linux"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "chroot",
+                        tmpdir,
+                        "/bin/sh",
+                        "-c",
+                        f"cd /tmp/qubes-core-qubesdb/python && python3 setup.py install",
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "chroot",
+                        tmpdir,
+                        "/bin/sh",
+                        "-c",
+                        f"cd /tmp/qubes-core-agent-linux && python3 setup.py install --root=/",
+                    ],
+                    check=True,
+                )
 
                 subprocess.run(
                     [
@@ -534,6 +659,25 @@ def build_rootfs(config: Config, rootfs_out: Path):
                             ],
                             check=True,
                         )
+
+                subprocess.run([
+                    "sudo",
+                    "rm",
+                    "-rf",
+                    Path(tmpdir).joinpath("tmp"),
+                ])
+                subprocess.run([
+                    "sudo",
+                    "install",
+                    "-d",
+                    "-o",
+                    "root",
+                    "-g",
+                    "wheel",
+                    Path(tmpdir).joinpath("var/lib/qubes"),
+                    Path(tmpdir).joinpath("tmp"),
+                    Path(tmpdir).joinpath("rw"),
+                ])
 
             # subprocess.run(
             #     ["sudo", "find", ".", "-type", "l", "-exec", "touch", "--date", str(REPRODUCIBLE_EPOCH), "--no-dereference", "{}", ";"],

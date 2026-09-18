@@ -1,0 +1,26 @@
+#!/bin/sh
+
+read -r disk_name
+
+set -e
+
+case $disk_name in
+    private)
+        # force some read to refresh device size
+        head /dev/xbd1 > /dev/null
+        if [ "$(uname)" = 'FreeBSD' ]; then
+            growfs -y /dev/xbd1
+        else
+            resize2fs /dev/xvdb
+        fi
+        ;;
+    root)
+        # force some read to refresh device size
+        head /dev/xbd0 > /dev/null
+        /usr/lib/qubes/resize-rootfs
+        ;;
+    *)
+        echo "Automatic resize of '$disk_name' not supported" >&2
+        exit 1
+        ;;
+esac

@@ -137,7 +137,7 @@ qubes-core-agent-linux: qubes-linux-utils
 		$(MAKE) -C ./qubes-core-agent-linux/qubes-rpc/ \
 			CC=$(CC) LDFLAGS='-L$(LIBDIR) -lutil'
 
-	install -d -m 0755 $(QUBESLIBDIR)/init/
+	# install -d -m 0755 $(QUBESLIBDIR)/init/
 	# mkdir -p $(QUBESRPCCMDDIR)
 	# mkdir -p $(PREFIX)/etc/qubes/suspend-pre.d
 	# mkdir -p $(PREFIX)/etc/qubes/suspend-post.d
@@ -218,10 +218,13 @@ qubes-core-agent-linux: qubes-linux-utils
 		ln -sf /dev/tcp/127.0.0.1/8082 qubes.UpdatesProxy
 
 	install ./qubes-core-agent-linux/network/qvm-connect-tcp $(BINDIR)
-	install ./qubes-core-agent-linux/init/functions $(QUBESLIBDIR)/init/
-	install ./qubes-core-agent-linux/init/setup-rwdev.sh $(QUBESLIBDIR)/init/
+	cp -af ./qubes-core-agent-linux/init $(QUBESLIBDIR)
 
-	install ./qubes-core-agent-linux/vm-systemd/qubes-early-vm-config.sh $(QUBESLIBDIR)/init/
+	install -m 755 \
+		./qubes-core-agent-linux/vm-systemd/qubes-early-vm-config.sh \
+		./qubes-core-agent-linux/vm-systemd/mount-dirs.sh \
+		./qubes-core-agent-linux/vm-systemd/bind-dirs.sh \
+		$(QUBESLIBDIR)/init/
 
 	# set symlinks at runtime
 	# rm $(QUBESRPCCMDDIR)/qubes.UpdatesProxy

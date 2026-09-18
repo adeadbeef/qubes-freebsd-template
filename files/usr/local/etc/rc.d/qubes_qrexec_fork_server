@@ -3,7 +3,7 @@
 #
 
 # PROVIDE: qubes_qrexec_fork_server
-# REQUIRE: qubes_init qubes_qrexec_agent
+# REQUIRE: devfs qubes_sysinit qubes_qrexec_agent
 # KEYWORD: shutdown
 
 . /etc/rc.subr
@@ -13,18 +13,13 @@ desc="Qubes qrexec fork server"
 rcvar="${name}_enable"
 command="/usr/local/bin/qrexec-fork-server"
 start_cmd="server_start"
-stop_cmd="server_stop"
-pidfile="/var/run/qubes-qrexec-agent.pid"
+pidfile="/var/run/${name}.pid"
 
 server_start()
 {
 	local user
 	user="$(/usr/local/bin/qubesdb-read /default-user || echo user)"
 	su -l "$user" -c "$command" >/dev/null
-}
-
-server_stop() {
-	[ -f "$pidfile" ] && kill "$(cat ${pidfile})"
 }
 
 load_rc_config $name
