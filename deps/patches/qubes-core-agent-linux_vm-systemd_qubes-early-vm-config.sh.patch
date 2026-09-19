@@ -1,0 +1,24 @@
+diff --git a/vm-systemd/qubes-early-vm-config.sh b/vm-systemd/qubes-early-vm-config.sh
+index bcef407b..94b7da30 100755
+--- a/vm-systemd/qubes-early-vm-config.sh
++++ b/vm-systemd/qubes-early-vm-config.sh
+@@ -12,7 +12,7 @@
+ if ! is_protected_file /etc/hostname ; then
+     name=$(qubesdb-read /name)
+     if [ -n "$name" ]; then
+-        if [ -f /usr/bin/hostname ]; then
++        if [ -f /usr/bin/hostname ] || [ -f /bin/hostname ]; then
+             hostname "$name"
+         else
+             echo "$name" > /etc/hostname
+@@ -23,8 +23,8 @@ if ! is_protected_file /etc/hostname ; then
+         else
+             ipv4_localhost_re="127\.0\.0\.1"
+         fi
+-        sed -i "s/^\($ipv4_localhost_re\(\s.*\)*\s\).*$/\1${name}/" /etc/hosts
+-        sed -i "s/^\(::1\(\s.*\)*\s\).*$/\1${name}/" /etc/hosts
++        sed -i -e "s/^\($ipv4_localhost_re\([[:space:]].*\)*[[:space:]]\).*$/\1${name}/" /etc/hosts
++        sed -i -e "s/^\(::1\([[:space:]].*\)*[[:space:]]\).*$/\1${name}/" /etc/hosts
+     fi
+ fi
+ 

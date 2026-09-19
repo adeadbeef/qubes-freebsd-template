@@ -1,5 +1,5 @@
 diff --git a/agent/qrexec-agent.c b/agent/qrexec-agent.c
-index 94fa05c..0109d90 100644
+index 94fa05c..e21cf87 100644
 --- a/agent/qrexec-agent.c
 +++ b/agent/qrexec-agent.c
 @@ -47,6 +47,10 @@
@@ -25,3 +25,15 @@ index 94fa05c..0109d90 100644
          PERROR("sd_notify connect");
          goto out;
      }
+@@ -492,7 +500,11 @@ static int try_fork_server(int type, int connect_domain, int connect_port,
+         PERROR("socket");
+         goto fail;
+     }
++#ifdef __FreeBSD__
++    size_t len = SUN_LEN(&remote);
++#else
+     size_t len = strlen(remote.sun_path) + sizeof(remote.sun_family);
++#endif // __FreeBSD__
+     if (connect(s, (struct sockaddr *) &remote, (socklen_t)len) == -1) {
+         if (errno != ECONNREFUSED && errno != ENOENT)
+             PERROR("connect");

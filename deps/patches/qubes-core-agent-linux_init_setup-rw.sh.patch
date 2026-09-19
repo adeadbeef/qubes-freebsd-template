@@ -1,0 +1,45 @@
+diff --git a/init/setup-rw.sh b/init/setup-rw.sh
+index 8593b0a1..5cd1b2be 100755
+--- a/init/setup-rw.sh
++++ b/init/setup-rw.sh
+@@ -1,17 +1,34 @@
+ #!/bin/sh
+ 
+-dev=/dev/xvdb
++. /usr/lib/qubes/init/functions
+ 
+-if mountpoint -q /rw ; then
++dev=$1
++
++if [ "$(uname)" = 'FreeBSD' ]; then
++    mount | cut -w -f3 | grep -q '^/rw$'
++else
++    mountpoint -q /rw
++fi
++
++if [ $? -eq 0 ]; then
+     # This means /rw is mounted now.
+     echo "Checking /rw" >&2
+ 
+     echo "Private device size management: enlarging $dev" >&2
+-    if content=$(resize2fs "$dev" 2>&1) ; then
+-        echo "Private device size management: resize2fs of $dev succeeded" >&2
++    if [ "$(uname)" = 'FreeBSD' ]; then
++        if content=$(growfs -y "$dev" 2>&1) ; then
++            echo "Private device size management: growfs of $dev succeeded" >&2
++        else
++            echo "Private device size management: growfs $dev failed:" >&2
++            echo "$content" >&2
++        fi
+     else
+-        echo "Private device size management: resize2fs $dev failed:" >&2
+-        echo "$content" >&2
++        if content=$(resize2fs "$dev" 2>&1) ; then
++            echo "Private device size management: resize2fs of $dev succeeded" >&2
++        else
++            echo "Private device size management: resize2fs $dev failed:" >&2
++            echo "$content" >&2
++        fi
+     fi
+     if [ -d /sys/fs/selinux ]; then
+         enable_selinux=-Z

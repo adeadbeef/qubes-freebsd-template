@@ -1,0 +1,14 @@
+CompileFlags:
+  Compiler: clang
+  Add:
+    - -D_KERNEL
+    - -DKLD_MODULE
+    - -nostdinc
+    - -I../build/kernel/15.1/src/sys
+    - -I../build/kernel/15.1/src/sys/contrib/ck/include
+    - -I../build/kernel/15.1/obj/.../sys/QUBES   # generated headers (opt_*.h)
+    - -include
+    - opt_global.h
+    - -ffreestanding
+    - -fno-builtin
+    - --target=x86_64-unknown-freebsd15.1

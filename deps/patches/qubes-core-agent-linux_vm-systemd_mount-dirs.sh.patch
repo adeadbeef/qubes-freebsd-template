@@ -1,0 +1,27 @@
+diff --git a/vm-systemd/mount-dirs.sh b/vm-systemd/mount-dirs.sh
+index 1c3a9e62..e73bce75 100755
+--- a/vm-systemd/mount-dirs.sh
++++ b/vm-systemd/mount-dirs.sh
+@@ -6,13 +6,17 @@
+ 
+ set -e
+ 
+-/usr/lib/qubes/init/setup-rwdev.sh
+-if [ -e /dev/xvdb ] ; then mount /rw ; fi
+-/usr/lib/qubes/init/setup-rw.sh
++dev="$(rw_dev)"
++
++/usr/lib/qubes/init/setup-rwdev.sh "$dev"
++if [ -e "$dev" ] ; then mount /rw ; fi
++/usr/lib/qubes/init/setup-rw.sh "$dev"
+ 
+ initialize_home "/rw/home" ifneeded
+ echo "Mounting /rw/home onto /home" >&2
+ mount /home
+-echo "Mounting /rw/usrlocal onto /usr/local" >&2
+-mount /usr/local
++if [ "$(uname)" != 'FreeBSD' ]; then
++	echo "Mounting /rw/usrlocal onto /usr/local" >&2
++	mount /usr/local
++fi
+ /usr/lib/qubes/init/bind-dirs.sh

@@ -1,0 +1,16 @@
+diff --git a/daemon/qrexec-daemon-common.c b/daemon/qrexec-daemon-common.c
+index 8cfea93..28c561d 100644
+--- a/daemon/qrexec-daemon-common.c
++++ b/daemon/qrexec-daemon-common.c
+@@ -262,7 +262,11 @@ int connect_unix_socket(const char *domname)
+         close(s);
+         return -1;
+     }
++#ifdef __FreeBSD__
++    len = SUN_LEN(&remote);
++#else
+     len = (size_t)res + 1 + offsetof(struct sockaddr_un, sun_path);
++#endif // __FreeBSD__
+     if (connect(s, (struct sockaddr *) &remote, len) == -1) {
+         int saved_errno = errno;
+         LOGE(ERROR, "connect %s", remote.sun_path);

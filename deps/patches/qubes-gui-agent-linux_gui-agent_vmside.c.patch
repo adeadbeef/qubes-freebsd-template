@@ -1,0 +1,32 @@
+diff --git a/gui-agent/vmside.c b/gui-agent/vmside.c
+index 570c8c1..725bb5c 100644
+--- a/gui-agent/vmside.c
++++ b/gui-agent/vmside.c
+@@ -54,9 +54,14 @@
+ #include <libvchan.h>
+ #include <poll.h>
+ 
+-
++#ifndef __FreeBSD__
+ #include <linux/input.h>
+ #include <linux/uinput.h>
++#else
++#include <dev/evdev/input.h>
++#include <dev/evdev/uinput.h>
++#include <string.h>
++#endif // __FreeBSD__
+ #include <time.h>
+ 
+ 
+@@ -1522,7 +1527,11 @@ static void wait_for_unix_socket(Ghandles *g)
+             prev_umask=umask(0007);
+         else
+             prev_umask=umask(0000);
++#ifdef __FreeBSD__
++        if (bind(g->xserver_listen_fd, (struct sockaddr *) &sockname, SUN_LEN(&sockname)) == -1) {
++#else
+         if (bind(g->xserver_listen_fd, (struct sockaddr *) &sockname, sizeof(sockname)) == -1) {
++#endif // __FreeBSD__
+             printf("bind() failed\n");
+             close(g->xserver_listen_fd);
+             exit(1);

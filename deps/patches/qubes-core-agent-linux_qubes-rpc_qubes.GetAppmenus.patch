@@ -1,0 +1,36 @@
+diff --git a/qubes-rpc/qubes.GetAppmenus b/qubes-rpc/qubes.GetAppmenus
+index 549bcbb3..15c4ba05 100755
+--- a/qubes-rpc/qubes.GetAppmenus
++++ b/qubes-rpc/qubes.GetAppmenus
+@@ -27,7 +27,11 @@ fi
+ 
+ # if read fails for some reason, default to full
+ persistence=$(qubesdb-read /qubes-vm-persistence || echo full)
+-rw_devno=$(stat -c %D /rw)
++if [ "$(uname)" = 'FreeBSD' ]; then
++    rw_devno=$(stat -f %d /rw)
++else
++    rw_devno=$(stat -c %D /rw)
++fi
+ 
+ apps_dirs_to_consider=( "$XDG_DATA_HOME" )
+ old_IFS="$IFS"
+@@ -46,12 +50,17 @@ for dir in "${apps_dirs_to_consider[@]}"; do
+     fi
+ done
+ 
++AWK=awk
++if [ "$(uname)" = 'FreeBSD' ]; then
++    AWK=gawk
++fi
++
+ for i in "${apps_dirs[@]}"; do
+     case $i in (/*) :;; (*) continue;; esac
+     ([[ -d "$i" ]] && cd "$i" &&
+     # Every filename from “find” will start with “./”, so no need to worry about
+     # option injection.
+-    exec find . -name '*.desktop' -exec awk -b '
++    exec find . -name '*.desktop' -exec "$AWK" -b '
+      BEGINFILE { if (ERRNO) nextfile; entry=""; file = substr(FILENAME, 3); gsub(/\//, "-", file) }
+      /^\[/ { if (tolower($0) != "\[desktop entry\]") nextfile }
+      /^Exec *=/ { entry = entry file ":Exec=qubes-desktop-run " file "\n"; next }

@@ -1,0 +1,16 @@
+diff --git a/qubes-rpc/gui-fatal.c b/qubes-rpc/gui-fatal.c
+index c3de7f1f..6c5eb153 100644
+--- a/qubes-rpc/gui-fatal.c
++++ b/qubes-rpc/gui-fatal.c
+@@ -8,6 +8,11 @@
+ #include <unistd.h>
+ #include <stdarg.h>
+ 
++#ifdef __FreeBSD__
++extern const char *__progname;
++#define program_invocation_short_name __progname
++#endif
++
+ static void fix_display(void)
+ {
+     setenv("DISPLAY", ":0", 1);

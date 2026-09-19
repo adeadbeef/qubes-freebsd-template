@@ -10,7 +10,7 @@ index 01ebe17..4f3cf20 100644
 +#include <netinet/in.h>
 +
 +#define euidaccess eaccess
-+#endif //__FreeBSD__ 
++#endif //__FreeBSD__
 +
  static do_exec_t *exec_func = NULL;
  void register_exec_func(do_exec_t *func) {

@@ -1,0 +1,51 @@
+diff --git a/init/functions b/init/functions
+index 7308255a..78acbd27 100644
+--- a/init/functions
++++ b/init/functions
+@@ -4,6 +4,14 @@
+ PROTECTED_FILE_LIST='/etc/qubes/protected-files.d'
+ PER_VM_PROTECTED_FILE_LIST='/rw/config/protected-files.d'
+ 
++rw_dev() {
++    if [ "$(uname)" = 'FreeBSD' ]; then
++        echo /dev/xbd1
++    else
++        echo /dev/xvdb
++    fi
++}
++
+ qsvc() {
+     # Returns whether a service is enabled.
+     # Usage: qsvc <nameofservice>
+@@ -220,9 +228,13 @@ initialize_home() {
+                 case $homedirwithouthome in
+                 (*/*) mkdir "-p${enable_selinux}" -- "$home_root/${homedirwithouthome%/*}";;
+                 esac
+-                mkdir "${enable_selinux+-Z}" -- "$home_root/$homedirwithouthome" || return 73
++                mkdir -p"${enable_selinux}" -- "$home_root/$homedirwithouthome" || return 73
++            fi
++            if [ "$(uname)" = 'FreeBSD' ]; then
++                cp -af /usr/share/skel/ "$home_root/$homedirwithouthome"
++            else
++                cp "-af$enable_selinux" -T /etc/skel "$home_root/$homedirwithouthome"
+             fi
+-            cp "-af$enable_selinux" -T /etc/skel "$home_root/$homedirwithouthome"
+             echo "initialize_home: adjusting permissions $mode on $home_root/$homedirwithouthome" >&2
+             chown -R "$uid" "$home_root/$homedirwithouthome" &
+             waitpids="$!"
+@@ -233,8 +245,13 @@ initialize_home() {
+             for waitpid in $waitpids ; do wait "$waitpid" ; done ; waitpids=
+         fi
+         waitpids=
+-        homedir_uid=$(stat --format=%u "$home_root/$homedirwithouthome")
+-        homedir_gid=$(stat --format=%g "$home_root/$homedirwithouthome")
++        if [ "$(uname)" = 'FreeBSD' ]; then
++            homedir_gid=$(stat -f %g "$home_root/$homedirwithouthome")
++            homedir_uid=$(stat -f %u "$home_root/$homedirwithouthome")
++        else
++            homedir_gid=$(stat --format=%g "$home_root/$homedirwithouthome")
++            homedir_uid=$(stat --format=%u "$home_root/$homedirwithouthome")
++        fi
+         if [ "$uid" -ne "$homedir_uid" ]; then
+             echo "initialize_home: adjusting ownership on $home_root/$homedirwithouthome to $uid" >&2
+             find "$home_root/$homedirwithouthome" -uid "$homedir_uid" -print0 | xargs -0 chown "$uid" &

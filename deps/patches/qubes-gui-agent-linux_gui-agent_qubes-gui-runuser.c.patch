@@ -1,0 +1,46 @@
+diff --git a/gui-agent/qubes-gui-runuser.c b/gui-agent/qubes-gui-runuser.c
+index 006efcd..808b18b 100644
+--- a/gui-agent/qubes-gui-runuser.c
++++ b/gui-agent/qubes-gui-runuser.c
+@@ -19,7 +19,9 @@
+  *
+  */
+ 
++#ifndef __FreeBSD__
+ #define HAVE_PAM
++#endif // __FreeBSD__
+ 
+ #include <stdio.h>
+ #include <stdlib.h>
+@@ -37,6 +39,12 @@
+ #include <security/pam_appl.h>
+ #endif
+ 
++#ifdef __FreeBSD__
++#include <signal.h>
++
++extern char **environ;
++#endif
++
+ pid_t child_pid = 0;
+ 
+ #ifdef HAVE_PAM
+@@ -288,7 +296,6 @@ error:
+  */
+ static pid_t do_execute(char *user, char *path, char **argv)
+ {
+-    pid_t pid;
+     int retval;
+     struct passwd *pw;
+ 
+@@ -325,8 +332,9 @@ static pid_t do_execute(char *user, char *path, char **argv)
+     if (retval == -1)
+         warn("chdir(%s)", pw->pw_dir);
+ 
+-    execve(path, argv, env);
++    execve(path, argv, environ);
+     perror("execve cmd");
++error:
+     return -1;
+ }
+ #endif

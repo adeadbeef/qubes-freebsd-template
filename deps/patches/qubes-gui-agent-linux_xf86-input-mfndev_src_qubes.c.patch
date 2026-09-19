@@ -1,0 +1,30 @@
+diff --git a/xf86-input-mfndev/src/qubes.c b/xf86-input-mfndev/src/qubes.c
+index bb92e25..a01c12e 100644
+--- a/xf86-input-mfndev/src/qubes.c
++++ b/xf86-input-mfndev/src/qubes.c
+@@ -47,8 +47,13 @@
+ #include "config.h"
+ #endif
+ 
++#ifdef __FreeBSD__
++#include <dev/evdev/uinput.h>
++#include <dev/evdev/input.h>
++#else
+ #include <linux/input.h>
+ #include <linux/types.h>
++#endif // __FreeBSD__
+ 
+ #include <xf86_OSproc.h>
+ #include <xserver-properties.h>
+@@ -398,7 +403,11 @@ int connect_unix_socket(QubesDevicePtr pQubes)
+ 
+     remote.sun_family = AF_UNIX;
+     strncpy(remote.sun_path, pQubes->device, sizeof(remote.sun_path));
++#ifdef __FreeBSD__
++    len = SUN_LEN(&remote);
++#else
+     len = strlen(remote.sun_path) + sizeof(remote.sun_family);
++#endif // __FreeBSD__
+     if (connect(s, (struct sockaddr *) &remote, len) == -1) {
+         xf86Msg(X_ERROR, "connect(%s): %s\n", pQubes->device, strerror(errno));
+         close(s);

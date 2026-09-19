@@ -1,0 +1,31 @@
+diff --git a/qrexec-lib/unpack.c b/qrexec-lib/unpack.c
+index 6b68c73..dfa6651 100644
+--- a/qrexec-lib/unpack.c
++++ b/qrexec-lib/unpack.c
+@@ -19,6 +19,14 @@
+ #include "ioall.h"
+ #include "crc32.h"
+ 
++#ifdef __FreeBSD__ /* Mimic syncfs() */
++static inline int syncfs(int fd) {
++    (void)fd;
++    sync();
++    return 0;
++}
++#endif // __FreeBSD__
++
+ static char untrusted_namebuf[MAX_PATH_LENGTH];
+ static unsigned long long bytes_limit = 0;
+ static unsigned long long files_limit = 0;
+@@ -389,7 +397,11 @@ int do_unpack_ext(int flags)
+         process_one_file(&untrusted_hdr, flags);
+     }
+     if (!end_of_transfer_marker_seen && !errno)
++#ifdef __FreeBSD__
++        errno = EIO;
++#else
+         errno = EREMOTEIO;
++    #endif // __FreeBSD__
+ 
+     saved_errno = errno;
+     cwd_fd = open(".", O_RDONLY);

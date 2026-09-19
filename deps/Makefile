@@ -11,6 +11,8 @@ CC=clang
 
 .PHONY: xen-libs
 xen-libs:
+	cd ./xen && git apply ../patches/xen_tools_libs_vchan_init.c.patch || true
+
 	cd ./xen && ./configure \
 		--disable-xen \
 		--disable-docs \
@@ -62,7 +64,7 @@ qubes-vchan:
 
 .PHONY: qubesdb
 qubesdb:
-	# cd ./qubes-core-qubesdb/ && git apply ./../patches/qubes-core-qubesdb_daemon_db-daemon.c || true
+	cd ./qubes-core-qubesdb/ && git apply ../patches/qubes-core-qubesdb_client_qdb-client.c.patch || true
 
 	CFLAGS='-I$(INCLUDEDIR) -Wno-unused-command-line-argument -include string.h -g -O0' \
 		PKG_CONFIG_PATH='$(LIBDIR)/pkgconfig' \
@@ -93,6 +95,11 @@ install-qubesdb: qubesdb
 
 .PHONY: qubes-core-qrexec
 qubes-core-qrexec:
+	cd ./qubes-core-qrexec/ && \
+		for file in ../patches/qubes-core-qrexec_*; do \
+			git apply "$$file" || true ; \
+		done
+
 	PKG_CONFIG_PATH='$(LIBDIR)/pkgconfig' \
 		$(MAKE) -C ./qubes-core-qrexec/libqrexec all CC=$(CC) \
 		CFLAGS='-I$(INCLUDEDIR)/vchan-xen/ -I. -I../libqrexec/ -Wno-int-conversion -Wall -Wextra -Werror -fPIC'
@@ -116,9 +123,10 @@ install-qubes-core-qrexec: qubes-core-qrexec
 
 .PHONY: qubes-linux-utils
 qubes-linux-utils:
-	# install -m 644 ./patches/qubes-linux-utils_qrexec-lib_Makefile.android ./qubes-linux-utils/qrexec-lib/Makefile.android
-	# cd ./qubes-linux-utils/ && \
-	# 	git apply ./../patches/qubes-linux-utils_qrexec-lib_unicode-allowlist-table.c
+	cd ./qubes-linux-utils/ && \
+		for file in ../patches/qubes-linux-utils_*; do \
+			git apply "$$file" || true ; \
+		done
 
 	$(MAKE) -C ./qubes-linux-utils/qrexec-lib/ unicode-generator
 	cd ./qubes-linux-utils/qrexec-lib/ \
@@ -133,6 +141,11 @@ qubes-linux-utils:
 
 .PHONY: qubes-core-agent-linux
 qubes-core-agent-linux: qubes-linux-utils
+	cd ./qubes-core-agent-linux/ && \
+		for file in ../patches/qubes-core-agent-linux_*; do \
+			git apply "$$file" || true ; \
+		done
+
 	CFLAGS='-I$(INCLUDEDIR) -Wall -Wextra -Werror -Wno-unused-command-line-argument -Wno-unused-but-set-variable -fPIC' \
 		$(MAKE) -C ./qubes-core-agent-linux/qubes-rpc/ \
 			CC=$(CC) LDFLAGS='-L$(LIBDIR) -lutil'
@@ -232,6 +245,11 @@ qubes-core-agent-linux: qubes-linux-utils
 
 .PHONY: qubes-gui
 qubes-gui:
+	cd ./qubes-gui-agent-linux/ && \
+		for file in ../patches/qubes-gui-agent-linux_*; do \
+			git apply "$$file" || true ; \
+		done
+
 	PKG_CONFIG_PATH='$(LIBDIR)/pkgconfig' \
 		$(MAKE) -C ./qubes-gui-agent-linux \
 			gui-agent/qubes-gui \
