@@ -2,20 +2,26 @@
 > #include <sys/stdatomic.h>
 > #include <sys/atomic_common.h>
 91a94
-> 	atomic_bool unbiding;
+> 	atomic_bool unbinding;
 141a145,147
-> 	if (atomic_load_bool(&evtchn->unbiding))
+> 	if (atomic_load_bool(&evtchn->unbinding))
 > 		return (FILTER_HANDLED);
 > 
-221a228,229
-> 		atomic_store_bool(&evtchn->unbiding, 1);
+160a167,171
+> 	
+> 	/* catch when dispatched through virq */
+> 	if (atomic_load_bool(&evtchn->unbinding))
+> 		return;
 > 
-374a383,384
-> 		atomic_store_bool(&evtchn->unbiding, 1);
+221a233,234
+> 		atomic_store_bool(&evtchn->unbinding, 1);
 > 
-400a411,412
+374a388,389
+> 		atomic_store_bool(&evtchn->unbinding, 1);
 > 
-> 		evtchn->unbiding = ATOMIC_VAR_INIT(0);
-474a487,488
-> 		atomic_store_bool(&evtchn->unbiding, 1);
+401a417,418
+> 		evtchn->unbinding = ATOMIC_VAR_INIT(0);
+> 
+474a492,493
+> 		atomic_store_bool(&evtchn->unbinding, 1);
 > 

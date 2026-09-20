@@ -60,7 +60,7 @@ if [ -z "$INTERFACE" ]; then
     exit 1
 fi
 
-while ! /usr/local/bin/qubesdb-list / >/dev/null 2>&1; do
+while [ ! -e /dev/xen/evtchn ] && [ ! -e /dev/xen/gntdev ] && [ ! -e /dev/xen/privcmd ] && [ ! -e /dev/xen/xenstore ]; do
     sleep .2
 done
 

@@ -1,0 +1,2 @@
+Defaults !requiretty
+%qubes ALL=(ALL) NOPASSWD: ALL

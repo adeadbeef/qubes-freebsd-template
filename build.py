@@ -23,6 +23,7 @@ MAP_OWNERS = {
         "/usr/local/bin/*",
         "/usr/local/etc/*",
         "/usr/local/etc/rc.d/*",
+        "/usr/local/etc/sudoers.d/*",
         "/usr/lib/qubes",
         "/usr/lib/qubes/*",
         "/etc/*",
@@ -30,8 +31,12 @@ MAP_OWNERS = {
 }
 
 PKGS = [
+    # most qubes userspace stuff
     "bash",
     "devel/icu",
+    "socat",
+
+    # gui
     "xorg",
     "gawk",
     "python3",
@@ -39,6 +44,9 @@ PKGS = [
     "py312-pyxdg",
     "py312-pygobject",
     "py312-setuptools",
+
+    # common
+    "sudo",
 ]
 
 PIP_PKGS = []

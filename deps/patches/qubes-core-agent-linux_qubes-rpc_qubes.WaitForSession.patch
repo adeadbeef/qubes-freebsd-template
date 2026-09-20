@@ -1,0 +1,14 @@
+diff --git a/qubes-rpc/qubes.WaitForSession b/qubes-rpc/qubes.WaitForSession
+index 0884a6da..c2a80d35 100755
+--- a/qubes-rpc/qubes.WaitForSession
++++ b/qubes-rpc/qubes.WaitForSession
+@@ -7,6 +7,8 @@ do
+     sleep 0.1
+ done
+ 
+-systemctl --user --wait --quiet is-system-running
++if [ "$(uname)" != 'FreeBSD' ]; then
++    systemctl --user --wait --quiet is-system-running
++fi
+ 
+ exit 0

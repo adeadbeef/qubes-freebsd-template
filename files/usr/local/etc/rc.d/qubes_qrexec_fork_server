@@ -18,8 +18,18 @@ pidfile="/var/run/${name}.pid"
 server_start()
 {
 	local user
+	local dir
 	user="$(/usr/local/bin/qubesdb-read /default-user || echo user)"
-	su -l "$user" -c "$command" >/dev/null
+	dir="$(getent passwd ${user} | cut -d: -f6)"
+	
+	# FIXME: handle signals
+	/usr/sbin/daemon \
+		--syslog \
+		--user "$user" \
+		--change-dir "$dir" \
+		/bin/sh \
+		-c \
+		"DISPLAY=:0 ${command} && wait $!"
 }
 
 load_rc_config $name
