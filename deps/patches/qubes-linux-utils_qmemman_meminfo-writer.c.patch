@@ -1,8 +1,8 @@
 diff --git a/qmemman/meminfo-writer.c b/qmemman/meminfo-writer.c
-index c961518..45246ab 100644
+index c961518..721b993 100644
 --- a/qmemman/meminfo-writer.c
 +++ b/qmemman/meminfo-writer.c
-@@ -11,11 +11,33 @@
+@@ -11,11 +11,34 @@
  #include <string.h>
  #include <signal.h>
  
@@ -20,23 +20,24 @@ index c961518..45246ab 100644
  
 +#ifdef __FreeBSD__
 +typedef struct {
-+	int32_t total;
-+	int32_t free;
-+	int32_t buffers;
-+	int32_t cached;
-+	int32_t swap_total;
-+	int32_t swap_free;
++	uint64_t total;
++	uint32_t free;
++	uint32_t buffers;
++	uint32_t cached;
++	uint32_t swap_total;
++	uint32_t swap_free;
 +} vmstats;
 +
-+int64_t dom_current;
++uint64_t dom_current;
 +vmstats vm_stats;
++int pg_size;
 +kvm_t *kd;
 +#endif
 +
  const char *parse(const char *meminfo_buf, const char* dom_current_buf)
  {
  	const char *ptr = meminfo_buf;
-@@ -29,6 +51,28 @@ const char *parse(const char *meminfo_buf, const char* dom_current_buf)
+@@ -29,6 +52,28 @@ const char *parse(const char *meminfo_buf, const char* dom_current_buf)
  	long long used_mem, used_mem_diff;
  	int nitems = 0;
  
@@ -65,7 +66,7 @@ index c961518..45246ab 100644
  	while (nitems != (1<<6)-1 || !*ptr) {
  		ret = sscanf(ptr, "%*s %lld kB\n%n", &val, &len);
  		if (ret < 1 || len < (int)sizeof (unsigned long long)) {
-@@ -58,12 +102,12 @@ const char *parse(const char *meminfo_buf, const char* dom_current_buf)
+@@ -58,12 +103,12 @@ const char *parse(const char *meminfo_buf, const char* dom_current_buf)
  
  		ptr += len;
  	}
@@ -79,7 +80,7 @@ index c961518..45246ab 100644
  
  	used_mem =
  	    MemTotal - Buffers - Cached - MemFree + SwapTotal - SwapFree;
-@@ -106,6 +150,7 @@ void usr1_handler(int sig __attribute__((__unused__))) {
+@@ -106,6 +151,7 @@ void usr1_handler(int sig __attribute__((__unused__))) {
  	usr1_received = 1;
  }
  
@@ -87,13 +88,13 @@ index c961518..45246ab 100644
  static inline void pread0_string(int fd, char* buf, size_t buf_size)
  {
  	int n = pread(fd, buf, buf_size - 1, 0);
-@@ -115,6 +160,70 @@ static inline void pread0_string(int fd, char* buf, size_t buf_size)
+@@ -115,6 +161,65 @@ static inline void pread0_string(int fd, char* buf, size_t buf_size)
  	}
  	buf[n] = 0;
  }
 +#else
-+static inline int64_t vm_balloon_current() {
-+	int64_t current;
++static inline uint64_t vm_balloon_current() {
++	uint64_t current;
 +	size_t size;
 +	size = sizeof(current);
 +	if (sysctlbyname("dev.xen.balloon.current", &current, &size, NULL, 0) < 0) {
@@ -101,15 +102,15 @@ index c961518..45246ab 100644
 +		exit(1);
 +	}
 +
-+	return current;
++	return (uint64_t)current * (uint64_t)pg_size;
 +}
 +
-+static inline void fetch_vmstats() {
++static void fetch_vmstats() {
 +	struct kvm_swap swap;
 +	int32_t pg_count, free_count, inactive_count, cache_count, laundry_count;
 +	size_t size;
 +
-+	int page = getpagesize();
++	size = sizeof(pg_count);
 +
 +	if (kvm_getswapinfo(kd, &swap, 1, 0) < 0) {
 +		kvm_close(kd);
@@ -117,48 +118,43 @@ index c961518..45246ab 100644
 +		exit(1);
 +	}
 +
-+	size = sizeof(pg_count);
 +	if (sysctlbyname("vm.stats.vm.v_page_count", &pg_count, &size, NULL, 0) < 0) {
 +		perror("sysctlbyname");
 +		exit(1);
 +	}
 +
-+	size = sizeof(free_count);
 +	if (sysctlbyname("vm.stats.vm.v_free_count", &free_count, &size, NULL, 0) < 0) {
 +		perror("sysctlbyname");
 +		exit(1);
 +	}
 +
-+	size = sizeof(inactive_count);
 +	if (sysctlbyname("vm.stats.vm.v_inactive_count", &inactive_count, &size, NULL, 0) < 0) {
 +		perror("sysctlbyname");
 +		exit(1);
 +	}
 +
-+	size = sizeof(cache_count);
 +	if (sysctlbyname("vm.stats.vm.v_cache_count", &cache_count, &size, NULL, 0) < 0) {
 +		perror("sysctlbyname");
 +		exit(1);
 +	}
 +
-+	size = sizeof(laundry_count);
 +	if (sysctlbyname("vm.stats.vm.v_laundry_count", &laundry_count, &size, NULL, 0) < 0) {
 +		perror("sysctlbyname");
 +		exit(1);
 +	}
 +
-+	vm_stats.total = pg_count * page;
-+	vm_stats.free = free_count * page;
-+	vm_stats.cached = (inactive_count + cache_count) * page;
-+	vm_stats.buffers = laundry_count * page;
-+	vm_stats.swap_free = (swap.ksw_total - swap.ksw_used) * page;
-+	vm_stats.swap_total = swap.ksw_total * page;
++	vm_stats.total = (uint64_t)pg_count * (uint64_t)pg_size;
++	vm_stats.free = (uint64_t)free_count * (uint64_t)pg_size;
++	vm_stats.cached = (uint64_t)(inactive_count + cache_count) * (uint64_t)pg_size;
++	vm_stats.buffers = (uint64_t)laundry_count * (uint64_t)pg_size;
++	vm_stats.swap_free = (uint64_t)(swap.ksw_total - swap.ksw_used) * (uint64_t)pg_size;
++	vm_stats.swap_total = (uint64_t)swap.ksw_total * (uint64_t)pg_size;
 +}
 +#endif // __FreeBSD__
  
  static void update(struct xs_handle *xs, int meminfo_fd, int dom_current_fd)
  {
-@@ -123,6 +232,30 @@ static void update(struct xs_handle *xs, int meminfo_fd, int dom_current_fd)
+@@ -123,6 +228,30 @@ static void update(struct xs_handle *xs, int meminfo_fd, int dom_current_fd)
  	char meminfo_buf[4096];
  	const char *meminfo_data;
  
@@ -169,7 +165,7 @@ index c961518..45246ab 100644
 +	(void)dom_current_buf2;
 +	(void)meminfo_buf;
 +
-+	int32_t dom_current2;
++	uint64_t dom_current2;
 +	dom_current = vm_balloon_current();
 +
 +	for (;;) {
@@ -189,7 +185,7 @@ index c961518..45246ab 100644
  	pread0_string(dom_current_fd, dom_current_buf, sizeof(dom_current_buf));
  
  	/* check until the dom current reading is stable to avoid races */
-@@ -139,6 +272,7 @@ static void update(struct xs_handle *xs, int meminfo_fd, int dom_current_fd)
+@@ -139,6 +268,7 @@ static void update(struct xs_handle *xs, int meminfo_fd, int dom_current_fd)
  		if(!strcmp(dom_current_buf, dom_current_buf2))
  			break;
  	}
@@ -197,7 +193,7 @@ index c961518..45246ab 100644
  
  	meminfo_data = parse(meminfo_buf, dom_current_buf);
  	if (meminfo_data)
-@@ -197,16 +331,27 @@ int main(int argc, char **argv)
+@@ -197,16 +327,28 @@ int main(int argc, char **argv)
  		}
  	}
  
@@ -209,6 +205,7 @@ index c961518..45246ab 100644
 +	}
 +
 +	dom_current_fd = meminfo_fd = -1;
++	pg_size = getpagesize();
 +#else
  	meminfo_fd = open("/proc/meminfo", O_RDONLY);
  	if (meminfo_fd < 0) {

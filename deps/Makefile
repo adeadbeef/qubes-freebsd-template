@@ -7,7 +7,7 @@ INCLUDEDIR=$(PREFIX)/include
 QUBESLIBDIR=$(ROOTDIR)/usr/lib/qubes
 QUBESRPCCMDDIR=$(ROOTDIR)/etc/qubes-rpc/
 
-CC=clang
+CC=gcc
 
 .PHONY: xen-libs
 xen-libs:
@@ -22,9 +22,10 @@ xen-libs:
 		--disable-golang \
 		--disable-pygrub \
 		--disable-qemu-traditional \
-		--disable-qemu-xen
+		--disable-qemu-xen \
+		CC=$(CC) \
 
-	$(MAKE) -C ./xen/tools/include/
+	$(MAKE) -C ./xen/tools/include/ CC=$(CC)
 
 	$(MAKE) -C ./xen/tools/libs \
 		SUBDIRS-y="toolcore toollog evtchn gnttab call foreignmemory devicemodel ctrl store vchan guest" \

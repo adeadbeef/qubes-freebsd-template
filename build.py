@@ -214,7 +214,16 @@ def fetch_kernel_src(config: Config):
                 "sudo",
                 "patch",
                 config.kernel_src_dir.joinpath("sys/dev/xen/gntdev/gntdev.c"),
-                config.curdir.joinpath("kernel/gntdev.patch"),
+                config.curdir.joinpath("kernel/gntdev.c.patch"),
+            ],
+            check=True,
+        )
+        subprocess.run(
+            [
+                "sudo",
+                "patch",
+                config.kernel_src_dir.joinpath("sys/dev/xen/evtchn/evtchn_dev.c"),
+                config.curdir.joinpath("kernel/evtchn_dev.c.patch"),
             ],
             check=True,
         )
