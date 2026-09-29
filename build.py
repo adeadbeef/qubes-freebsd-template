@@ -44,6 +44,7 @@ PKGS = [
     "py312-pyxdg",
     "py312-pygobject",
     "py312-setuptools",
+    "graphics/GraphicsMagick",
 
     # common
     "sudo",

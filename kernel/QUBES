@@ -3,19 +3,3 @@ include GENERIC
 # qfile-unpacker.c
 options NULLFS
 options FDESCFS
-
-options         INVARIANTS
-options         INVARIANT_SUPPORT
-options         WITNESS
-options         WITNESS_SKIPSPIN
-options         DEBUG_VFS_LOCKS
-options         DIAGNOSTIC
-options         KDB
-options         KDB_TRACE
-options         DDB
-options 	DEBUG_MEMGUARD
-options		GDB
-options 	INET
-options 	DEBUGNET
-options 	NETGDB
-makeoptions     DEBUG=-g

@@ -167,6 +167,9 @@ qubes-core-agent-linux: qubes-linux-utils
 			qvm-copy \
 			$(BINDIR)
 
+	install -m 755 ./qubes-core-agent-linux/app-menu/qubes-session-autostart $(BINDIR)
+	install -m 755 ./qubes-core-agent-linux/vm-systemd/qubes-random-seed.sh $(QUBESLIBDIR)
+
 	cd $(BINDIR) && \
 		ln -sf qvm-copy qvm-move-to-vm && \
 		ln -sf qvm-copy qvm-move && \
@@ -303,14 +306,14 @@ install-gui: qubes-gui
 			$(ROOTDIR)/etc/qubes-rpc/qubes.GuiVMSession && \
 		install window-icon-updater/icon-sender \
 			$(ROOTDIR)/usr/lib/qubes/icon-sender && \
-		install -m 0644 window-icon-updater/qubes-icon-sender.desktop \
-			$(ROOTDIR)/etc/xdg/autostart/qubes-icon-sender.desktop && \
-		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop \
-			$(ROOTDIR)/etc/xdg/autostart/qubes-qrexec-fork-server.desktop && \
 		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-keymap.desktop \
-			$(ROOTDIR)/etc/xdg/autostart/qubes-keymap.desktop && \
+			$(PREFIX)/etc/xdg/autostart/qubes-keymap.desktop && \
+		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop \
+			$(PREFIX)/etc/xdg/autostart/qubes-qrexec-fork-server.desktop && \
+		install -m 0644 window-icon-updater/qubes-icon-sender.desktop \
+			$(PREFIX)/etc/xdg/autostart/qubes-icon-sender.desktop && \
 		install -m 0644 appvm-scripts/etc/xdgautostart/qubes-gtk4-workarounds.desktop \
-			$(ROOTDIR)/etc/xdg/autostart/qubes-gtk4-workarounds.desktop && \
+			$(PREFIX)/etc/xdg/autostart/qubes-gtk4-workarounds.desktop && \
 		install appvm-scripts/usr/lib/qubes/qubes-gui-agent-pre.sh \
 			$(ROOTDIR)/usr/lib/qubes/qubes-gui-agent-pre.sh && \
 		install appvm-scripts/usr/lib/qubes/qubes-keymap.sh \
@@ -320,11 +323,19 @@ install-gui: qubes-gui
 		install appvm-scripts/usr/lib/qubes/gtk4-workarounds.sh \
 			$(ROOTDIR)/usr/lib/qubes/gtk4-workarounds.sh
 
+.PHONY: install-pkg-managers
+install-pkg-managers:
+	cd ./qubes-core-agent-linux/package-managers/ && \
+		install \
+			upgrades-installed-check \
+			upgrades-status-notify \
+			$(QUBESLIBDIR)
+
 .PHONY: make-dirs
 make-dirs:
 	install -d -m 0755 \
 		$(LIBDIR) $(BINDIR) $(INCLUDEDIR) $(QUBESLIBDIR) $(QUBESRPCCMDDIR) \
-		$(ROOTDIR)/usr/bin $(ROOTDIR)/etc/xdg/autostart $(ROOTDIR)/etc/X11 \
+		$(ROOTDIR)/usr/bin $(PREFIX)/etc/xdg/autostart $(ROOTDIR)/etc/X11 \
 		$(ROOTDIR)/etc/profile.d $(LIBDIR)/xorg/modules/drivers
 
 .PHONY: clean

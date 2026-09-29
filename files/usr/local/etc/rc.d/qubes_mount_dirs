@@ -3,7 +3,7 @@
 #
 
 # PROVIDE: qubes_mount_dirs
-# REQUIRE: FILESYSTEMS
+# REQUIRE: FILESYSTEMS DAEMON qubesdb
 
 . /etc/rc.subr
 

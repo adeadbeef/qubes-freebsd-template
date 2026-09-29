@@ -1,0 +1,10 @@
+diff --git a/app-menu/qubes-session-autostart b/app-menu/qubes-session-autostart
+index 644bc5ab..ac52dd4d 100644
+--- a/app-menu/qubes-session-autostart
++++ b/app-menu/qubes-session-autostart
+@@ -1,4 +1,4 @@
+-#!/usr/bin/python3
++#!/usr/bin/env python3
+ # -*- coding: utf-8 -*-
+ #
+ # The Qubes OS Project, http://www.qubes-os.org

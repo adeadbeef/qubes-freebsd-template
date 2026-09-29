@@ -1,27 +1,39 @@
 56a57,58
 > #include <sys/stdatomic.h>
 > #include <sys/atomic_common.h>
-91a94
+83a86
+> 	bool destroying;
+91a95
 > 	atomic_bool unbinding;
-141a145,147
+141a146,148
 > 	if (atomic_load_bool(&evtchn->unbinding))
 > 		return (FILTER_HANDLED);
 > 
-160a167,171
+160a168,172
 > 	
 > 	/* catch when dispatched through virq */
 > 	if (atomic_load_bool(&evtchn->unbinding))
 > 		return;
 > 
-221a233,234
+217a230,234
+> 
+> 	mtx_lock(&u->bind_mutex);
+> 
+> 	if (u->destroying)
+> 		return;
+218a236,238
+> 	u->destroying = 1;
+> 	mtx_unlock(&u->bind_mutex);
+> 
+221a242,243
 > 		atomic_store_bool(&evtchn->unbinding, 1);
 > 
-374a388,389
+374a397,398
 > 		atomic_store_bool(&evtchn->unbinding, 1);
 > 
-401a417,418
+401a426,427
 > 		evtchn->unbinding = ATOMIC_VAR_INIT(0);
 > 
-474a492,493
+474a501,502
 > 		atomic_store_bool(&evtchn->unbinding, 1);
 > 

@@ -11,6 +11,11 @@ name="qubes_sysinit"
 desc="Qubes core init"
 rcvar="${name}_enable"
 command="/usr/lib/qubes/sysinit"
+start_cmd="sysinit_start"
+
+sysinit_start() {
+	/usr/bin/env PATH="$PATH":/usr/local/bin "$command"
+}
 
 load_rc_config $name
 

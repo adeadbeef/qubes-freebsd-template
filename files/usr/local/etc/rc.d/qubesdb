@@ -3,8 +3,9 @@
 #
 
 # PROVIDE: qubesdb
-# REQUIRE: ldconfig devd
+# REQUIRE: DAEMON
 # KEYWORD: shutdown
+# BEFORE:  devd
 
 . /etc/rc.subr
 

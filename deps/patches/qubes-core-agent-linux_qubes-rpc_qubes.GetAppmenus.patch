@@ -1,5 +1,5 @@
 diff --git a/qubes-rpc/qubes.GetAppmenus b/qubes-rpc/qubes.GetAppmenus
-index 549bcbb3..15c4ba05 100755
+index 549bcbb3..c137b5d0 100755
 --- a/qubes-rpc/qubes.GetAppmenus
 +++ b/qubes-rpc/qubes.GetAppmenus
 @@ -27,7 +27,11 @@ fi
@@ -15,7 +15,28 @@ index 549bcbb3..15c4ba05 100755
  
  apps_dirs_to_consider=( "$XDG_DATA_HOME" )
  old_IFS="$IFS"
-@@ -46,12 +50,17 @@ for dir in "${apps_dirs_to_consider[@]}"; do
+@@ -40,18 +44,35 @@ apps_dirs=()
+ for dir in "${apps_dirs_to_consider[@]}"; do
+     if [ "$persistence" = "full" ]; then
+         apps_dirs+=( "$dir/applications" )
+-    elif [ "$persistence" = "rw-only" ] && \
+-            [ "$(stat -c %D "$dir")" = "$rw_devno" ]; then
+-        apps_dirs+=( "$dir/applications" )
++    elif [ "$persistence" = "rw-only" ]; then
++        if [ "$(uname)" = 'FreeBSD' ]; then
++            _dir="$dir"
++            if [ "$(df -T ${dir} | sed 1d | cut -w -f2)" = 'nullfs' ]; then
++                _dir="$(df ${dir} | sed 1d | cut -w -f1)"
++            fi
++
++            if [ "$(stat -f %d "$_dir")" = "$rw_devno" ]; then
++                apps_dirs+=( "$dir/applications" )
++            fi
++        else
++            if [ "$(stat -c %D "$dir")" = "$rw_devno" ]; then
++                apps_dirs+=( "$dir/applications" )
++            fi
++        fi
      fi
  done
  

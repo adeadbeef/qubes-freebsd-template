@@ -1,0 +1,21 @@
+diff --git a/appvm-scripts/usr/lib/qubes/qubes-keymap.sh b/appvm-scripts/usr/lib/qubes/qubes-keymap.sh
+index af3fc6c..95c0e9a 100755
+--- a/appvm-scripts/usr/lib/qubes/qubes-keymap.sh
++++ b/appvm-scripts/usr/lib/qubes/qubes-keymap.sh
+@@ -32,14 +32,14 @@ set_keyboard_layout() {
+     done
+ }
+ 
+-QUBES_KEYMAP="$(/usr/bin/qubesdb-read /keyboard-layout)"
++QUBES_KEYMAP="$(/usr/local/bin/qubesdb-read /keyboard-layout)"
+ 
+ if [ -n "$QUBES_KEYMAP" ]; then
+   set_keyboard_layout "$QUBES_KEYMAP"
+ fi
+ 
+ while qubesdb-watch /keyboard-layout ; do
+-  QUBES_KEYMAP="$(/usr/bin/qubesdb-read /keyboard-layout)"
++  QUBES_KEYMAP="$(/usr/local/bin/qubesdb-read /keyboard-layout)"
+   if [ -n "$QUBES_KEYMAP" ]; then
+     set_keyboard_layout "$QUBES_KEYMAP"
+   fi

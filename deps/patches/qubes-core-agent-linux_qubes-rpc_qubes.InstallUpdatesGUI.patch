@@ -1,0 +1,13 @@
+diff --git a/qubes-rpc/qubes.InstallUpdatesGUI b/qubes-rpc/qubes.InstallUpdatesGUI
+index 952148b6..131c59ef 100755
+--- a/qubes-rpc/qubes.InstallUpdatesGUI
++++ b/qubes-rpc/qubes.InstallUpdatesGUI
+@@ -14,6 +14,8 @@ elif [ -e /etc/arch-release ] && [ -x /usr/bin/powerpill ]; then
+     update_cmd='powerpill -Suy'
+ elif [ -e /etc/arch-release ]; then
+     update_cmd='pacman -Suy'
++elif [ "$(uname)" = 'FreeBSD' ] && [ -x /usr/sbin/pkg ]; then
++    update_cmd='pkg upgrade -y'
+ else
+     update_cmd='echo Unsupported distribution, install updates manually; bash -i'
+ fi
