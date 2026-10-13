@@ -1,0 +1,22 @@
+168a169,171
+>  *
+>  * \note  Only tries to remove the interrupt handler if there are
+>  *        no more references to this handle.
+172a176,192
+>  * Remove an interrupt handler if not already removed.
+>  *
+>  * \param handlep  A pointer to the opaque handle that was initialized
+>  *		   at the time the interrupt source was bound.
+>  *
+>  * \note  The event channel, if any, that was allocated at bind time is
+>  *        closed upon successful return of this method.
+>  *
+>  * \note  It is always safe to call xen_intr_unbind() on a handle that
+>  *        has been initilized to NULL.
+>  *
+>  * \note  Contrary to [`xen_intr_unbind`], it will remove the
+>  *        interrupt handler regardless of the refcount.
+>  */
+> void xen_intr_remove_handler(xen_intr_handle_t *handle);
+> 
+> /**

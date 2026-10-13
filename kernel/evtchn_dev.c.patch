@@ -1,39 +1,43 @@
-56a57,58
-> #include <sys/stdatomic.h>
-> #include <sys/atomic_common.h>
-83a86
+83a84
 > 	bool destroying;
-91a95
-> 	atomic_bool unbinding;
-141a146,148
-> 	if (atomic_load_bool(&evtchn->unbinding))
-> 		return (FILTER_HANDLED);
-> 
-160a168,172
-> 	
-> 	/* catch when dispatched through virq */
-> 	if (atomic_load_bool(&evtchn->unbinding))
-> 		return;
-> 
-217a230,234
-> 
+135,136c136,137
+< static int
+< evtchn_filter(void *arg)
+---
+> static void
+> evtchn_interrupt(void *arg)
+138a140
+> 	struct per_user_data *u;
+140a143
+> 	u = evtchn->user;
+150,161d152
+< 
+< 	return (FILTER_SCHEDULE_THREAD);
+< }
+< 
+< static void
+< evtchn_interrupt(void *arg)
+< {
+< 	struct user_evtchn *evtchn;
+< 	struct per_user_data *u;
+< 
+< 	evtchn = arg;
+< 	u = evtchn->user;
+218a210,217
 > 	mtx_lock(&u->bind_mutex);
 > 
 > 	if (u->destroying)
 > 		return;
-218a236,238
+> 
 > 	u->destroying = 1;
 > 	mtx_unlock(&u->bind_mutex);
 > 
-221a242,243
-> 		atomic_store_bool(&evtchn->unbinding, 1);
-> 
-374a397,398
-> 		atomic_store_bool(&evtchn->unbinding, 1);
-> 
-401a426,427
-> 		evtchn->unbinding = ATOMIC_VAR_INIT(0);
-> 
-474a501,502
-> 		atomic_store_bool(&evtchn->unbinding, 1);
+221a221
+> 		xen_intr_remove_handler(&evtchn->handle);
+372c372
+< 	    evtchn_filter, evtchn_interrupt, evtchn,
+---
+> 	    NULL, evtchn_interrupt, evtchn,
+475a476,477
+> 		xen_intr_remove_handler(&evtchn->handle);
 > 

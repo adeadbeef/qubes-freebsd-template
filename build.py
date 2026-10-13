@@ -52,6 +52,13 @@ PKGS = [
 
 PIP_PKGS = []
 
+KERNEL_PATCHES = {
+    'evtchn_dev.c.patch': 'dev/xen/evtchn/',
+    'gntdev.c.patch': 'dev/xen/gntdev/',
+    'xen_intr.c.patch': 'dev/xen/bus/',
+    'xen_intr.h.patch': 'xen/',
+}
+
 
 class Config:
     def __init__(self, args: argparse.Namespace, base_dir: Path) -> None:
@@ -213,21 +220,23 @@ def fetch_kernel_src(config: Config):
         subprocess.run(
             [
                 "sudo",
-                "patch",
-                config.kernel_src_dir.joinpath("sys/dev/xen/gntdev/gntdev.c"),
-                config.curdir.joinpath("kernel/gntdev.c.patch"),
+                "cp",
+                config.curdir.joinpath("kernel/QUBES.debug"),
+                config.kernel_src_dir.joinpath(f"sys/{DEFAULT_ARCH}/conf"),
             ],
             check=True,
         )
-        subprocess.run(
-            [
-                "sudo",
-                "patch",
-                config.kernel_src_dir.joinpath("sys/dev/xen/evtchn/evtchn_dev.c"),
-                config.curdir.joinpath("kernel/evtchn_dev.c.patch"),
-            ],
-            check=True,
-        )
+
+        for patch, path in KERNEL_PATCHES.items():
+            subprocess.run(
+                [
+                    "sudo",
+                    "patch",
+                    config.kernel_src_dir.joinpath("sys").joinpath(path),
+                    config.curdir.joinpath("kernel").joinpath(patch),
+                ],
+                check=True,
+            )
 
         with open(guard_file, "wb"):
             pass
@@ -753,6 +762,11 @@ def main():
         help="Use during development, speeds up building stuff under deps/",
     )
     parser.add_argument(
+        "--compile-kernel-only",
+        action="store_true",
+        help="Use during development, only compile the kernel",
+    )
+    parser.add_argument(
         "--freebsd-version",
         default="15.1",
         help="FreeBSD version",
@@ -807,11 +821,15 @@ def main():
 
     config = Config(args, base_dir)
 
-    if not (args.compile_only or args.compile_deps_only):
+    if not (args.compile_only or args.compile_deps_only or args.compile_kernel_only):
         fetch_kernel_src(config)
         fetch_base_src(config)
         compile_kernel(config, kernel_out)
         build_qubes_tools(config)
+
+    if args.compile_kernel_only:
+        fetch_kernel_src(config)
+        compile_kernel(config, kernel_out)
 
     if args.compile_deps_only:
         build_qubes_tools(config)
@@ -819,7 +837,7 @@ def main():
     # if args.compile_only:
     #     compile_qubes_hals(config)
 
-    if not (args.compile_only or args.compile_deps_only):
+    if not (args.compile_only or args.compile_deps_only or args.compile_kernel_only):
         build_rootfs(
             config,
             image_out,
