@@ -104,6 +104,8 @@ if [ "$ACTION" == "add" ]; then
         if [ -n "$ip4" ]; then
             configure_network "$MAC" "$INTERFACE" "$ip4" "$ip6" "$netmask" "$netmask6" "$gateway" "$gateway6" "$primary_dns" "$secondary_dns" "$custom"
 
+            pfctl -e -F all -D ext_if="$INTERFACE" -f /usr/lib/qubes/pf.conf
+
             network=$(qubesdb-read /qubes-netvm-network 2>/dev/null) || network=
         fi
     fi

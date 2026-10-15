@@ -3,7 +3,7 @@
 #
 
 # PROVIDE: qubesdb
-# REQUIRE: DAEMON
+# REQUIRE: ldconfig
 # KEYWORD: shutdown
 # BEFORE:  devd
 
@@ -18,6 +18,9 @@ pidfile="/var/run/${name}.pid"
 
 qubesdb_start()
 {
+	# because setup-ip is called by devd at anytime, load pf module now
+	kldload pf
+
 	install -d -m 0600 /var/log/qubes
 	install -d -m 0775 -o root -g qubes /var/run/qubes
 	"$command" 0

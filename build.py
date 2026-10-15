@@ -343,7 +343,7 @@ def compile_kernel(config: Config, kernel_out: Path):
                 "make",
                 "buildkernel",
                 f"KERNCONF={DEFAULT_KERNELCONF}",
-                "-DNO_MODULES",
+                "MODULES_OVERRIDE=pf",
                 f"-j{ncpu}",
             ],
             cwd=config.kernel_src_dir,
@@ -486,6 +486,27 @@ def build_rootfs(config: Config, rootfs_out: Path):
                         "--human-readable",
                         str(config.kernel_src_dir).rstrip("/") + "/",
                         Path(tmpdir).joinpath("usr/src"),
+                    ],
+                    check=True,
+                )
+
+                subprocess.run(
+                    [
+                        "sudo",
+                        "install",
+                        "-m", "644",
+                        config.kernel_obj_dir.joinpath(
+                            str(config.kernel_src_dir.absolute()).lstrip("/")
+                        )
+                            .joinpath(f"{DEFAULT_ARCH}.{DEFAULT_ARCH}")
+                            .joinpath("sys")
+                            .joinpath(DEFAULT_KERNELCONF)
+                            .joinpath("modules")
+                            .joinpath(
+                                str(config.kernel_src_dir.absolute()).lstrip("/")
+                            )
+                            .joinpath("sys/modules/pf/pf.ko"),
+                        Path(tmpdir).joinpath("boot/kernel"),
                     ],
                     check=True,
                 )

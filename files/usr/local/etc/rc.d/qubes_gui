@@ -21,7 +21,7 @@ gui_start()
 	/usr/sbin/daemon \
 		--syslog \
 		--child-pidfile "$pidfile" \
-		/usr/bin/env DISPLAY=:0 "$command" -d "$gui_xid"
+		/usr/bin/env PATH="$PATH":/usr/local/bin DISPLAY=:0 "$command" -d "$gui_xid"
 }
 
 load_rc_config $name
