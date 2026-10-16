@@ -1,0 +1,5 @@
+include/vchan-xen/libvchan.h
+lib/libvchan-xen.so
+lib/libvchan-xen.so.1
+libdata/pkgconfig/vchan-xen.pc
+libdata/pkgconfig/vchan.pc
