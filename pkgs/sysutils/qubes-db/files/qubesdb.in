@@ -1,0 +1,32 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubesdb
+# REQUIRE: ldconfig
+# KEYWORD: shutdown
+# BEFORE:  devd
+
+. /etc/rc.subr
+
+name="qubesdb"
+desc="Qubesdb daemon"
+rcvar="${name}_enable"
+command="%%PREFIX%%/bin/qubesdb-daemon"
+start_cmd="qubesdb_start"
+pidfile="/var/run/${name}.pid"
+
+: ${qubesdb_enable:="YES"}
+
+qubesdb_start()
+{
+	# because setup-ip is called by devd at anytime, load pf module now
+	kldload pf
+
+	install -d -m 0600 /var/log/qubes
+	install -d -m 0775 -o root -g qubes /var/run/qubes
+	"$command" 0
+}
+
+load_rc_config $name
+run_rc_command $*

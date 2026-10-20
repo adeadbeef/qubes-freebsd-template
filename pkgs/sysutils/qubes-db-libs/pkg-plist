@@ -1,0 +1,3 @@
+lib/libqubesdb.so
+include/qubesdb-client.h
+include/qubesdb.h

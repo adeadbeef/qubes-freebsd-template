@@ -13,51 +13,22 @@ DEFAULT_ARCH = "amd64"
 DEFAULT_KERNELCONF = "QUBES"
 REPRODUCIBLE_EPOCH = datetime.datetime.fromisoformat("1970-01-01 00:00:00")
 
-MAP_OWNERS = {
-    "0:0": [
-        "/",
-        "/*",
-        "/usr/*",
-        "/usr/local",
-        "/usr/local/*",
-        "/usr/local/bin/*",
-        "/usr/local/etc/*",
-        "/usr/local/etc/rc.d/*",
-        "/usr/local/etc/sudoers.d/*",
-        "/usr/lib/qubes",
-        "/usr/lib/qubes/*",
-        "/etc/*",
-    ],
-}
-
-PKGS = [
-    # most qubes userspace stuff
-    "bash",
-    "devel/icu",
-    "socat",
-
-    # gui
-    "xorg",
-    "gawk",
-    "python3",
-    "py312-dbus",
-    "py312-pyxdg",
-    "py312-pygobject",
-    "py312-setuptools",
-    "graphics/GraphicsMagick",
-
-    # common
-    "sudo",
-]
-
-PIP_PKGS = []
-
 KERNEL_PATCHES = {
     'evtchn_dev.c.patch': 'dev/xen/evtchn/',
     'gntdev.c.patch': 'dev/xen/gntdev/',
     'xen_intr.c.patch': 'dev/xen/bus/',
     'xen_intr.h.patch': 'xen/',
 }
+
+DEFAULT_POUDRIERE_PATH = '/usr/local/poudriere/'
+DEFAULT_POUDRIERE_DEV_PORT = 'dev'
+
+PKG_ORIGINS = [
+    'sysutils/xen-libs',
+    'sysutils/qubes-libvchan-xen',
+    'sysutils/qubes-db-libs',
+    'sysutils/qubes-db',
+]
 
 
 class Config:
@@ -252,83 +223,6 @@ def fetch_base_src(config: Config):
             0,
         )
 
-    guard_file = config.base_src_dir.joinpath(".completed")
-    if not guard_file.exists():
-        subprocess.run([
-            "sudo",
-            "chown",
-            "0",
-            config.base_src_dir,
-        ], check=True)
-
-        subprocess.run(
-            [
-                "sudo",
-                "cp",
-                "/etc/resolv.conf",
-                config.base_src_dir.joinpath("etc"),
-            ],
-            check=True,
-        )
-
-        try:
-            if PKGS:
-                subprocess.run(
-                    [
-                        "sudo",
-                        "pkg",
-                        "--chroot",
-                        config.base_src_dir,
-                        "install",
-                        "--yes",
-                    ]
-                    + PKGS,
-                    check=True,
-                )
-
-            subprocess.run(
-                [
-                    "sudo",
-                    "chroot",
-                    config.base_src_dir,
-                    "python3",
-                    "-m",
-                    "ensurepip",
-                ],
-                check=True,
-            )
-
-            if PIP_PKGS:
-                subprocess.run(
-                    [
-                        "sudo",
-                        "chroot",
-                        config.base_src_dir,
-                        "pip3",
-                        "install",
-                    ]
-                    + PIP_PKGS,
-                    check=True,
-                )
-        finally:
-            subprocess.run(
-                [
-                    "sudo",
-                    "rm",
-                    config.base_src_dir.joinpath("etc/resolv.conf"),
-                ],
-                check=False,
-            )
-
-        subprocess.run(
-            [
-                "sudo",
-                "touch",
-                guard_file,
-            ],
-            check=True,
-        )
-
 
 def compile_kernel(config: Config, kernel_out: Path):
     if config.should_rebuild_kernel():
@@ -362,27 +256,67 @@ def compile_kernel(config: Config, kernel_out: Path):
         )
 
 
-def build_qubes_tools(config: Config):
-    if config.args.rebuild_deps:
-        subprocess.run(
-            [
-                "gmake",
-                "-C",
-                "deps",
-                "clean",
-            ],
-            check=True,
-        )
+def jail_name(config: Config):
+    return f"{config.freebsd_version.replace('.', '')}{DEFAULT_ARCH}"
 
-    subprocess.run(
-        [
-            "gmake",
-            "-C",
-            "deps",
-            "all",
-        ],
-        check=True,
-    )
+
+def compile_qubes_pkgs(config: Config):
+    try:
+        subprocess.run([
+            "sudo",
+            "poudriere",
+            "jail",
+            "-c",
+            "-v",
+            f"{config.freebsd_version}-RELEASE",
+            "-j",
+            jail_name(config),
+            "-a",
+            DEFAULT_ARCH,
+        ], check=True)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode != 2:
+            raise
+
+    try:
+        subprocess.run([
+            "sudo",
+            "poudriere",
+            "ports",
+            "-c",
+        ], check=True)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode != 2:
+            raise
+
+    try:
+        subprocess.run([
+            "sudo",
+            "poudriere",
+            "ports",
+            "-c",
+            "-m",
+            "null",
+            "-M",
+            config.curdir.joinpath("pkgs"),
+            "-p",
+            DEFAULT_POUDRIERE_DEV_PORT,
+        ], check=True)
+    except subprocess.CalledProcessError as exc:
+        if exc.returncode != 2:
+            raise
+
+    subprocess.run([
+        "sudo",
+        "poudriere",
+        "bulk",
+        "-j",
+        jail_name(config),
+        "-p",
+        "default",
+        "-O",
+        DEFAULT_POUDRIERE_DEV_PORT
+    ] + PKG_ORIGINS, check=True)
 
 
 def build_rootfs(config: Config, rootfs_out: Path):
@@ -451,7 +385,7 @@ def build_rootfs(config: Config, rootfs_out: Path):
                 [
                     "sudo",
                     "newfs",
-                    "-U",
+                    "-jU",
                     partition,
                 ],
                 check=True,
@@ -511,221 +445,272 @@ def build_rootfs(config: Config, rootfs_out: Path):
                     check=True,
                 )
 
-                subprocess.run(
-                    [
-                        "sudo",
-                        "rsync",
-                        "-a",
-                        "--xattrs",
-                        "--acls",
-                        "--perms",
-                        "--stats",
-                        "--human-readable",
-                        str(config.curdir.joinpath("deps/qubes-core-qubesdb")).rstrip(
-                            "/"
-                        )
-                        + "/",
-                        Path(tmpdir).joinpath("tmp/qubes-core-qubesdb"),
-                    ],
-                    check=True,
-                )
+                pkg_names = []
+                for origin in PKG_ORIGINS:
+                    name = subprocess.check_output([
+                        "make",
+                        "-C",
+                        config.curdir.joinpath("pkgs").joinpath(origin),
+                        "-V",
+                        "PKGNAME",
+                    ]).strip().decode()
 
-                subprocess.run(
-                    [
-                        "sudo",
-                        "rsync",
-                        "-a",
-                        "--xattrs",
-                        "--acls",
-                        "--perms",
-                        "--stats",
-                        "--human-readable",
-                        str(
-                            config.curdir.joinpath("deps/qubes-core-agent-linux")
-                        ).rstrip("/")
-                        + "/",
-                        Path(tmpdir).joinpath("tmp/qubes-core-agent-linux"),
-                    ],
-                    check=True,
-                )
+                    pkg_names.append(
+                        Path(DEFAULT_POUDRIERE_PATH)
+                            .joinpath('data/packages')
+                            .joinpath(f'{jail_name(config)}-default')
+                            .joinpath('All')
+                            .joinpath(f'{name}.pkg'))
 
-                subprocess.run(
-                    [
-                        "sudo",
-                        "chroot",
-                        tmpdir,
-                        "/bin/sh",
-                        "-c",
-                        f"cd /tmp/qubes-core-qubesdb/python && python3 setup.py install",
-                    ],
-                    check=True,
-                )
+                subprocess.run([
+                    "sudo",
+                    "mkdir",
+                    "-p",
+                    Path(tmpdir).joinpath('tmp/packages'),
+                ], check=True)
 
-                subprocess.run(
-                    [
-                        "sudo",
-                        "chroot",
-                        tmpdir,
-                        "/bin/sh",
-                        "-c",
-                        f"cd /tmp/qubes-core-agent-linux && python3 setup.py install --root=/",
-                    ],
-                    check=True,
-                )
+                subprocess.run([
+                    "sudo",
+                    "cp",
+                ] + pkg_names + [Path(tmpdir).joinpath('tmp/packages')], check=True)
 
-                subprocess.run(
-                    [
-                        "sudo",
-                        "pw",
-                        "-R",
-                        tmpdir,
-                        "groupadd",
-                        "qubes",
-                    ],
-                    check=True,
-                )
-                subprocess.run(
-                    [
-                        "sudo",
-                        "pw",
-                        "-R",
-                        tmpdir,
-                        "useradd",
-                        "-n",
-                        "user",
-                        "-G",
-                        "qubes",
-                        "-m",
-                        "-M",
-                        "700",
-                        "-w",
-                        "no",
-                    ],
-                    check=True,
-                )
+                chroot_pkg_names = []
+                for name in pkg_names:
+                    chroot_pkg_names.append(Path("/tmp/packages").joinpath(os.path.basename(name)))
 
-                # quirks
-                subprocess.run(
-                    [
-                        "sudo",
-                        "ln",
-                        "-sf",
-                        "/usr/local/bin/bash",
-                        Path(tmpdir).joinpath("bin/bash"),
-                    ],
+                subprocess.run([
+                    "sudo",
+                    "pkg",
+                    "--chroot",
+                    tmpdir,
+                    "add",
+                ] + chroot_pkg_names,
                     check=True,
+                    env=os.environ | {"ASSUME_ALWAYS_YES": "yes"},
                 )
-
-                subprocess.run(
-                    [
-                        "sudo",
-                        "ln",
-                        "-sf",
-                        "/usr/local/bin/Xorg",
-                        Path(tmpdir).joinpath("usr/bin/X"),
-                    ],
-                    check=True,
-                )
-
-                subprocess.run(
-                    [
-                        "sudo",
-                        "ln",
-                        "-sf",
-                        "/usr/local/bin/xinit",
-                        Path(tmpdir).joinpath("usr/bin/xinit"),
-                    ],
-                    check=True,
-                )
-
-                subprocess.run(
-                    [
-                        "sudo",
-                        "install",
-                        "-d",
-                        "-m",
-                        "755",
-                        Path(tmpdir).joinpath("etc/X11/xinit"),
-                    ],
-                    check=True,
-                )
-
-                subprocess.run(
-                    [
-                        "sudo",
-                        "ln",
-                        "-sf",
-                        "/usr/bin/qubes-session",
-                        Path(tmpdir).joinpath("etc/X11/xinit/xinitrc"),
-                    ],
-                    check=True,
-                )
-
-                subprocess.run(
-                    [
-                        "sudo",
-                        "rsync",
-                        "-a",
-                        "--xattrs",
-                        "--acls",
-                        "--perms",
-                        "--stats",
-                        "--human-readable",
-                        str(config.curdir.joinpath("deps/build-root")).rstrip("/")
-                        + "/",
-                        tmpdir,
-                    ],
-                    check=True,
-                )
-
-                subprocess.run(
-                    [
-                        "sudo",
-                        "rsync",
-                        "-a",
-                        "--xattrs",
-                        "--acls",
-                        "--perms",
-                        "--copy-links",
-                        "--stats",
-                        "--human-readable",
-                        str(config.curdir.joinpath("files")).rstrip("/") + "/",
-                        tmpdir,
-                    ],
-                    check=True,
-                )
-
-                for pair, patterns in MAP_OWNERS.items():
-                    for pattern in patterns:
-                        path = str(Path(tmpdir).joinpath(pattern.lstrip("/")))
-                        subprocess.run(
-                            [
-                                "sudo",
-                                "sh",
-                                "-c",
-                                f"chown {pair} {path}",
-                            ],
-                            check=True,
-                        )
 
                 subprocess.run([
                     "sudo",
                     "rm",
                     "-rf",
-                    Path(tmpdir).joinpath("tmp"),
-                ])
-                subprocess.run([
-                    "sudo",
-                    "install",
-                    "-d",
-                    "-o",
-                    "root",
-                    "-g",
-                    "wheel",
-                    Path(tmpdir).joinpath("var/lib/qubes"),
-                    Path(tmpdir).joinpath("tmp"),
-                    Path(tmpdir).joinpath("rw"),
-                ])
+                    Path(tmpdir).joinpath('tmp/packages'),
+                ], check=True)
+
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "rsync",
+                #         "-a",
+                #         "--xattrs",
+                #         "--acls",
+                #         "--perms",
+                #         "--stats",
+                #         "--human-readable",
+                #         str(config.curdir.joinpath("deps/qubes-core-qubesdb")).rstrip(
+                #             "/"
+                #         )
+                #         + "/",
+                #         Path(tmpdir).joinpath("tmp/qubes-core-qubesdb"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "rsync",
+                #         "-a",
+                #         "--xattrs",
+                #         "--acls",
+                #         "--perms",
+                #         "--stats",
+                #         "--human-readable",
+                #         str(
+                #             config.curdir.joinpath("deps/qubes-core-agent-linux")
+                #         ).rstrip("/")
+                #         + "/",
+                #         Path(tmpdir).joinpath("tmp/qubes-core-agent-linux"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "chroot",
+                #         tmpdir,
+                #         "/bin/sh",
+                #         "-c",
+                #         f"cd /tmp/qubes-core-qubesdb/python && python3 setup.py install",
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "chroot",
+                #         tmpdir,
+                #         "/bin/sh",
+                #         "-c",
+                #         f"cd /tmp/qubes-core-agent-linux && python3 setup.py install --root=/",
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "pw",
+                #         "-R",
+                #         tmpdir,
+                #         "groupadd",
+                #         "qubes",
+                #     ],
+                #     check=True,
+                # )
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "pw",
+                #         "-R",
+                #         tmpdir,
+                #         "useradd",
+                #         "-n",
+                #         "user",
+                #         "-G",
+                #         "qubes",
+                #         "-m",
+                #         "-M",
+                #         "700",
+                #         "-w",
+                #         "no",
+                #     ],
+                #     check=True,
+                # )
+                #
+                # # quirks
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "ln",
+                #         "-sf",
+                #         "/usr/local/bin/bash",
+                #         Path(tmpdir).joinpath("bin/bash"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "ln",
+                #         "-sf",
+                #         "/usr/local/bin/Xorg",
+                #         Path(tmpdir).joinpath("usr/bin/X"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "ln",
+                #         "-sf",
+                #         "/usr/local/bin/xinit",
+                #         Path(tmpdir).joinpath("usr/bin/xinit"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "install",
+                #         "-d",
+                #         "-m",
+                #         "755",
+                #         Path(tmpdir).joinpath("etc/X11/xinit"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "ln",
+                #         "-sf",
+                #         "/usr/bin/qubes-session",
+                #         Path(tmpdir).joinpath("etc/X11/xinit/xinitrc"),
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "rsync",
+                #         "-a",
+                #         "--xattrs",
+                #         "--acls",
+                #         "--perms",
+                #         "--stats",
+                #         "--human-readable",
+                #         str(config.curdir.joinpath("deps/build-root")).rstrip("/")
+                #         + "/",
+                #         tmpdir,
+                #     ],
+                #     check=True,
+                # )
+                #
+                # subprocess.run(
+                #     [
+                #         "sudo",
+                #         "rsync",
+                #         "-a",
+                #         "--xattrs",
+                #         "--acls",
+                #         "--perms",
+                #         "--copy-links",
+                #         "--stats",
+                #         "--human-readable",
+                #         str(config.curdir.joinpath("files")).rstrip("/") + "/",
+                #         tmpdir,
+                #     ],
+                #     check=True,
+                # )
+                #
+                # for pair, patterns in MAP_OWNERS.items():
+                #     for pattern in patterns:
+                #         path = str(Path(tmpdir).joinpath(pattern.lstrip("/")))
+                #         subprocess.run(
+                #             [
+                #                 "sudo",
+                #                 "sh",
+                #                 "-c",
+                #                 f"chown {pair} {path}",
+                #             ],
+                #             check=True,
+                #         )
+                #
+                # subprocess.run([
+                #     "sudo",
+                #     "rm",
+                #     "-rf",
+                #     Path(tmpdir).joinpath("tmp"),
+                # ])
+                # subprocess.run([
+                #     "sudo",
+                #     "install",
+                #     "-d",
+                #     "-o",
+                #     "root",
+                #     "-g",
+                #     "wheel",
+                #     Path(tmpdir).joinpath("var/lib/qubes"),
+                #     Path(tmpdir).joinpath("tmp"),
+                #     Path(tmpdir).joinpath("rw"),
+                # ])
 
             # subprocess.run(
             #     ["sudo", "find", ".", "-type", "l", "-exec", "touch", "--date", str(REPRODUCIBLE_EPOCH), "--no-dereference", "{}", ";"],
@@ -846,17 +831,14 @@ def main():
         fetch_kernel_src(config)
         fetch_base_src(config)
         compile_kernel(config, kernel_out)
-        build_qubes_tools(config)
+        compile_qubes_pkgs(config)
 
     if args.compile_kernel_only:
         fetch_kernel_src(config)
         compile_kernel(config, kernel_out)
 
     if args.compile_deps_only:
-        build_qubes_tools(config)
-
-    # if args.compile_only:
-    #     compile_qubes_hals(config)
+        compile_qubes_pkgs(config)
 
     if not (args.compile_only or args.compile_deps_only or args.compile_kernel_only):
         build_rootfs(

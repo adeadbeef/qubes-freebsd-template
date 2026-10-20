@@ -1,0 +1,9 @@
+bin/qubesdb-cmd
+bin/qubesdb-daemon
+bin/qubesdb-list
+bin/qubesdb-multiread
+bin/qubesdb-read
+bin/qubesdb-read-bool
+bin/qubesdb-rm
+bin/qubesdb-watch
+bin/qubesdb-write
