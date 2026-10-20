@@ -30,6 +30,8 @@ PKG_ORIGINS = [
     'sysutils/qubes-db',
     'sysutils/qubes-core-qrexec-libs',
     'sysutils/qubes-core-qrexec',
+    'sysutils/qubes-utils-libs',
+    'sysutils/qubes-utils',
 ]
 
 

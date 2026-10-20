@@ -1,0 +1,6 @@
+include/libqubes-rpc-filecopy.h
+include/qubes/pure.h
+lib/libqubes-pure.so
+lib/libqubes-pure.so.0
+lib/libqubes-rpc-filecopy.so
+lib/libqubes-rpc-filecopy.so.2

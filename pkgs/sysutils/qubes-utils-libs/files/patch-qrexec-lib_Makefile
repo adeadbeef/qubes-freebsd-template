@@ -1,0 +1,9 @@
+--- qrexec-lib/Makefile.orig	2026-10-20 03:58:47 UTC
++++ qrexec-lib/Makefile
+@@ -1,5 +1,5 @@ CC=gcc
+ CC=gcc
+-CFLAGS := $(CFLAGS) -I. -g3 -O2 -Wall -Wextra -Werror -pie -fPIC
++override CFLAGS += -I. -g3 -O2 -Wall -Wextra -Werror -pie -fPIC
+ SO_VER=2
+ LDFLAGS+=-Wl,--no-undefined,--as-needed
+ .PHONY: all clean install check
