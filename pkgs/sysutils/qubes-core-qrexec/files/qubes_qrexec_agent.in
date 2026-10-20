@@ -1,0 +1,30 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubes_qrexec_agent
+# REQUIRE: qubesdb
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="qubes_qrexec_agent"
+desc="Qubes qrexec agent"
+rcvar="${name}_enable"
+command="%%PREFIX%%/bin/qrexec-agent"
+start_cmd="qrexec_start"
+pidfile="/var/run/${name}.pid"
+
+: ${qubes_qrexec_agent_enable:="YES"}
+
+qrexec_start()
+{
+	/usr/sbin/daemon \
+		--syslog \
+		--child-pidfile "$pidfile" \
+		"$command"
+}
+
+load_rc_config $name
+
+run_rc_command $*

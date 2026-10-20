@@ -28,6 +28,8 @@ PKG_ORIGINS = [
     'sysutils/qubes-libvchan-xen',
     'sysutils/qubes-db-libs',
     'sysutils/qubes-db',
+    'sysutils/qubes-core-qrexec-libs',
+    'sysutils/qubes-core-qrexec',
 ]
 
 

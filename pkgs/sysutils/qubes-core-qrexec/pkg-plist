@@ -1,0 +1,6 @@
+@dir /usr/lib/qubes
+/usr/lib/qubes/qrexec-client-vm
+/usr/lib/qubes/qubes-rpc-multiplexer
+bin/qrexec-agent
+bin/qrexec-client-vm
+bin/qrexec-fork-server
