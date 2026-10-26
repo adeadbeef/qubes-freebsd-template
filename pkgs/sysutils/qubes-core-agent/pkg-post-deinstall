@@ -1,0 +1,12 @@
+#!/bin/sh
+set -x
+pw userdel -r -n user
+pw groupdel -n qubes
+
+DEVFS_CONF_BEGIN_MARK='# Begin qubes-core-agent'
+DEVFS_CONF_END_MARK='# End qubes-core-agent'
+
+sed -i '' \
+	-e ':a' -e 'N' -e '$!ba' \
+	-e "s/\n*$DEVFS_CONF_BEGIN_MARK.*$DEVFS_CONF_END_MARK//" \
+	/etc/devfs.conf

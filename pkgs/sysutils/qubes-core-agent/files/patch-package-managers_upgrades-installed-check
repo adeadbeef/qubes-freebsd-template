@@ -1,0 +1,18 @@
+--- package-managers/upgrades-installed-check.orig	2026-10-20 18:04:58 UTC
++++ package-managers/upgrades-installed-check
+@@ -42,6 +42,15 @@ elif [ -e /etc/gentoo-release ]; then
+     emerge_output="$(emerge -puDv @world 2>&1)"
+     exit_code="$?"
+     echo "$emerge_output" | grep -qF -- '[ebuild' && echo "false" || echo "true"
++elif [ "$(uname -s)" = 'FreeBSD' ] && [ -x /usr/sbin/pkg ]; then
++    set -o pipefail
++    flags=""
++    if $skip_refresh; then
++        flags="--no-repo-update"
++    fi
++    output="$(pkg upgrade --dry-run ${flags})"
++    exit_code="$?"
++    echo "$output" | grep -qF 'Your packages are up to date' && echo "false" || echo "true"
+ else
+     echo "Check not implemented for this distribution" >&2
+     exit 1

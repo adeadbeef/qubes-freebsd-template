@@ -1,0 +1,51 @@
+--- init/functions.orig	2026-10-20 17:35:07 UTC
++++ init/functions
+@@ -4,6 +4,19 @@ PER_VM_PROTECTED_FILE_LIST='/rw/config/protected-files
+ PROTECTED_FILE_LIST='/etc/qubes/protected-files.d'
+ PER_VM_PROTECTED_FILE_LIST='/rw/config/protected-files.d'
+ 
++IS_FREEBSD=false
++if [ "$(uname -s)" = 'FreeBSD' ]; then
++    IS_FREEBSD=true
++fi
++
++rw_dev() {
++    if $IS_FREEBSD; then
++        echo /dev/xbd1
++    else
++        echo /dev/xvdb
++    fi
++}
++
+ qsvc() {
+     # Returns whether a service is enabled.
+     # Usage: qsvc <nameofservice>
+@@ -204,7 +217,11 @@ initialize_home() {
+             echo "initialize_home: populating $mode $home_root/$homedirwithouthome from /etc/skel" >&2
+             mkdir -p "$home_root/$homedirwithouthome"
+             if test -d /sys/fs/selinux; then enable_selinux="Z"; else enable_selinux=''; fi
+-            cp "-af$enable_selinux" -T /etc/skel "$home_root/$homedirwithouthome"
++            if $IS_FREEBSD; then
++                cp -af /usr/share/skel/ "$home_root/$homedirwithouthome"
++            else
++                cp "-af$enable_selinux" -T /etc/skel "$home_root/$homedirwithouthome"
++            fi
+             echo "initialize_home: adjusting permissions $mode on $home_root/$homedirwithouthome" >&2
+             chown -R "$uid" "$home_root/$homedirwithouthome" &
+             waitpids="$!"
+@@ -215,8 +232,13 @@ initialize_home() {
+             for waitpid in $waitpids ; do wait "$waitpid" ; done ; waitpids=
+         fi
+         waitpids=
+-        homedir_uid=$(stat --format=%u "$home_root/$homedirwithouthome")
+-        homedir_gid=$(stat --format=%g "$home_root/$homedirwithouthome")
++        if $IS_FREEBSD; then
++            homedir_gid=$(stat -f %g "$home_root/$homedirwithouthome")
++            homedir_uid=$(stat -f %u "$home_root/$homedirwithouthome")
++        else
++            homedir_uid=$(stat --format=%u "$home_root/$homedirwithouthome")
++            homedir_gid=$(stat --format=%g "$home_root/$homedirwithouthome")
++        fi
+         if [ "$uid" -ne "$homedir_uid" ]; then
+             echo "initialize_home: adjusting ownership on $home_root/$homedirwithouthome to $uid" >&2
+             find "$home_root/$homedirwithouthome" -uid "$homedir_uid" -print0 | xargs -0 chown "$uid" &

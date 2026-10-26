@@ -7,8 +7,6 @@ import sys
 import tempfile
 from pathlib import Path
 
-import requests
-
 DEFAULT_ARCH = "amd64"
 DEFAULT_KERNELCONF = "QUBES"
 REPRODUCIBLE_EPOCH = datetime.datetime.fromisoformat("1970-01-01 00:00:00")
@@ -32,7 +30,16 @@ PKG_ORIGINS = [
     'sysutils/qubes-core-qrexec',
     'sysutils/qubes-utils-libs',
     'sysutils/qubes-utils',
+    'sysutils/qubes-core-agent',
+    'sysutils/qubes-core-agent-passwordless-root',
 ]
+
+QUBES_LOCAL_REPO = '''
+QubesLocal: {
+    url: "file:///tmp/packages",
+    enabled: yes
+}
+'''
 
 
 class Config:
@@ -118,17 +125,18 @@ class RootTempDir:
 
 
 class Mountpoint:
-    def __init__(self, src: Path, mountpoint: Path, use_fuse2fs: bool = False):
+    def __init__(self, src: Path|str, mountpoint: Path, *kwargs, use_fuse2fs: bool = False):
         self.src = src
         self.mountpoint = mountpoint
         self.use_fuse2fs = use_fuse2fs
+        self.kwargs = kwargs
         self.mounted = False
 
     def __enter__(self):
         if self.use_fuse2fs:
-            cmd = ["sudo", "fuse2fs"]
+            cmd = ["sudo", "fuse2fs", *self.kwargs]
         else:
-            cmd = ["sudo", "mount"]
+            cmd = ["sudo", "mount", *self.kwargs]
         cmd.extend([str(self.src), str(self.mountpoint)])
         subprocess.run(cmd, check=True)
         self.mounted = True
@@ -144,11 +152,17 @@ class Mountpoint:
 
 def download_extract(url: str, extract_dir: Path, strip_components: int):
     with tempfile.NamedTemporaryFile() as tmp:
-        res = requests.get(url, stream=True)
-        res.raise_for_status()
-        for buf in res.iter_content(8192):
-            tmp.write(buf)
+        subprocess.run([
+            "fetch",
+            "--one-file",
+            "--no-redirect",
+            "--output",
+            tmp.name,
+            url,
+        ], check=True)
+
         tmp.flush()
+
         subprocess.run(
             [
                 "sudo",
@@ -428,77 +442,128 @@ def build_rootfs(config: Config, rootfs_out: Path):
                     check=True,
                 )
 
-                subprocess.run(
-                    [
-                        "sudo",
-                        "install",
-                        "-m", "644",
-                        config.kernel_obj_dir.joinpath(
-                            str(config.kernel_src_dir.absolute()).lstrip("/")
-                        )
-                            .joinpath(f"{DEFAULT_ARCH}.{DEFAULT_ARCH}")
-                            .joinpath("sys")
-                            .joinpath(DEFAULT_KERNELCONF)
-                            .joinpath("modules")
-                            .joinpath(
+                with Mountpoint("tmpfs", Path(tmpdir).joinpath("tmp"), "-t", "tmpfs"):
+                    subprocess.run(
+                        [
+                            "sudo",
+                            "install",
+                            "-m", "644",
+                            config.kernel_obj_dir.joinpath(
                                 str(config.kernel_src_dir.absolute()).lstrip("/")
                             )
-                            .joinpath("sys/modules/pf/pf.ko"),
-                        Path(tmpdir).joinpath("boot/kernel"),
-                    ],
-                    check=True,
-                )
+                                .joinpath(f"{DEFAULT_ARCH}.{DEFAULT_ARCH}")
+                                .joinpath("sys")
+                                .joinpath(DEFAULT_KERNELCONF)
+                                .joinpath("modules")
+                                .joinpath(
+                                    str(config.kernel_src_dir.absolute()).lstrip("/")
+                                )
+                                .joinpath("sys/modules/pf/pf.ko"),
+                            Path(tmpdir).joinpath("boot/kernel"),
+                        ],
+                        check=True,
+                    )
 
-                pkg_names = []
-                for origin in PKG_ORIGINS:
-                    name = subprocess.check_output([
-                        "make",
-                        "-C",
-                        config.curdir.joinpath("pkgs").joinpath(origin),
-                        "-V",
-                        "PKGNAME",
-                    ]).strip().decode()
+                    pkg_names = []
+                    for origin in PKG_ORIGINS:
+                        name = subprocess.check_output([
+                            "make",
+                            "-C",
+                            config.curdir.joinpath("pkgs").joinpath(origin),
+                            "-V",
+                            "PKGNAME",
+                        ]).strip().decode()
 
-                    pkg_names.append(
-                        Path(DEFAULT_POUDRIERE_PATH)
-                            .joinpath('data/packages')
-                            .joinpath(f'{jail_name(config)}-default')
-                            .joinpath('All')
-                            .joinpath(f'{name}.pkg'))
+                        pkg_names.append(
+                            Path(DEFAULT_POUDRIERE_PATH)
+                                .joinpath('data/packages')
+                                .joinpath(f'{jail_name(config)}-default')
+                                .joinpath('All')
+                                .joinpath(f'{name}.pkg'))
 
-                subprocess.run([
-                    "sudo",
-                    "mkdir",
-                    "-p",
-                    Path(tmpdir).joinpath('tmp/packages'),
-                ], check=True)
+                    subprocess.run([
+                        "sudo",
+                        "mkdir",
+                        "-p",
+                        Path(tmpdir).joinpath('tmp/packages'),
+                    ], check=True)
 
-                subprocess.run([
-                    "sudo",
-                    "cp",
-                ] + pkg_names + [Path(tmpdir).joinpath('tmp/packages')], check=True)
+                    subprocess.run([
+                        "sudo",
+                        "cp",
+                    ] + pkg_names + [Path(tmpdir).joinpath('tmp/packages')], check=True)
 
-                chroot_pkg_names = []
-                for name in pkg_names:
-                    chroot_pkg_names.append(Path("/tmp/packages").joinpath(os.path.basename(name)))
+                    chroot_pkg_names = []
+                    for name in pkg_names:
+                        chroot_pkg_names.append(Path("/tmp/packages").joinpath(os.path.basename(name)))
 
-                subprocess.run([
-                    "sudo",
-                    "pkg",
-                    "--chroot",
-                    tmpdir,
-                    "add",
-                ] + chroot_pkg_names,
-                    check=True,
-                    env=os.environ | {"ASSUME_ALWAYS_YES": "yes"},
-                )
+                    subprocess.run([
+                        "sudo",
+                        "pkg",
+                        "repo",
+                        Path(tmpdir).joinpath("tmp/packages"),
+                    ], check=True)
 
-                subprocess.run([
-                    "sudo",
-                    "rm",
-                    "-rf",
-                    Path(tmpdir).joinpath('tmp/packages'),
-                ], check=True)
+                    subprocess.run([
+                        "sudo",
+                        "cp",
+                        "/etc/resolv.conf",
+                        Path(tmpdir).joinpath("etc/resolv.conf"),
+                    ], check=True)
+
+                    try:
+                        subprocess.run([
+                            "sudo",
+                            "mkdir",
+                            "-p",
+                            Path(tmpdir).joinpath("usr/local/etc/pkg/repos"),
+                        ], check=True)
+
+                        subprocess.run([
+                            "sudo",
+                            "tee",
+                            Path(tmpdir).joinpath("usr/local/etc/pkg/repos/QubesLocal.conf")
+                        ], check=True, input=QUBES_LOCAL_REPO.encode())
+
+                        subprocess.run([
+                            "sudo",
+                            "pkg",
+                            "--chroot",
+                            tmpdir,
+                            "install",
+                            "-y",
+                        ] + PKG_ORIGINS,
+                            check=True,
+                            env=os.environ | {"ASSUME_ALWAYS_YES": "yes"},
+                        )
+                    finally:
+                        subprocess.run([
+                            "sudo",
+                            "rm",
+                            "-rf",
+                            Path(tmpdir).joinpath("usr/local/etc/pkg"),
+                        ], check=False)
+
+                        subprocess.run([
+                            "sudo",
+                            "pkg",
+                            "update",
+                            "-f",
+                        ], check=False)
+
+                        subprocess.run([
+                            "sudo",
+                            "rm",
+                            "-f",
+                            Path(tmpdir).joinpath("etc/resolv.conf"),
+                        ], check=False)
+
+                    subprocess.run([
+                        "sudo",
+                        "rm",
+                        "-rf",
+                        Path(tmpdir).joinpath('tmp/packages'),
+                    ], check=True)
 
                 # subprocess.run(
                 #     [

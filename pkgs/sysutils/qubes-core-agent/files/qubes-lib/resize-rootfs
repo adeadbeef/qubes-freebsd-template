@@ -1,0 +1,6 @@
+#!/bin/sh
+
+set -e
+
+gpart resize -i 1 xbd0
+growfs -y /dev/xbd0p1

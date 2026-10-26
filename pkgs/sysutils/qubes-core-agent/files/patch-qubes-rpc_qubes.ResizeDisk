@@ -1,0 +1,22 @@
+--- qubes-rpc/qubes.ResizeDisk.orig	2026-10-21 21:23:29 UTC
++++ qubes-rpc/qubes.ResizeDisk
+@@ -7,12 +7,16 @@ case $disk_name in
+ case $disk_name in
+     private)
+         # force some read to refresh device size
+-        head /dev/xvdb > /dev/null
+-        resize2fs /dev/xvdb
++        head /dev/xbd1 > /dev/null
++        if [ "$(uname)" = 'FreeBSD' ]; then
++            growfs -y /dev/xbd1
++        else
++            resize2fs /dev/xvdb
++        fi
+         ;;
+     root)
+         # force some read to refresh device size
+-        head /dev/xvda > /dev/null
++        head /dev/xbd0 > /dev/null
+         /usr/lib/qubes/resize-rootfs
+         ;;
+     *)

@@ -1,0 +1,26 @@
+#!/bin/sh
+
+. /usr/lib/qubes/init/functions
+
+while ! sysctl dev.xenpv.0 > /dev/null; do
+  sleep 0.1
+done
+
+echo > /var/run/qubes-service-environment
+
+while [ ! -e /dev/xen/xenstore ]; do
+  sleep 0.1
+done
+
+if [ "$(qubesdb-read /qubes-service/meminfo-writer)" = '1' ]; then
+  /usr/local/bin/meminfo-writer 30000 100000
+fi
+
+if is_templatevm; then
+  ln -sf /usr/local/etc/pkg.conf.templatevm /usr/local/etc/pkg.conf
+else
+  ln -sf /usr/local/etc/pkg.conf.sample /usr/local/etc/pkg.conf
+fi
+
+/usr/lib/qubes/qubes-random-seed.sh
+

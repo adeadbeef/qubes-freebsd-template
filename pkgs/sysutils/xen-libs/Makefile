@@ -9,6 +9,8 @@ COMMENT=	Xen libraries for Qubes tools
 WWW=		https://xenproject.org
 LICENSE=	BSD2CLAUSE
 
+CONFLICTS=	xen-guest-tools
+
 BUILD_DEPENDS=	yajl>0:devel/yajl \
 		argp-standalone>0:devel/argp-standalone
 

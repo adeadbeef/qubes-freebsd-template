@@ -1,0 +1,37 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubes_proxy_forwarder
+# REQUIRE: qubes_sysinit qubes_qrexec_agent
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="qubes_proxy_forwarder"
+desc="Qubes proxy forwarder"
+rcvar="${name}_enable"
+start_cmd="proxy_start"
+pidfile="/var/run/${name}.pid"
+
+: ${qubes_proxy_forwarder_enable:="YES"}
+
+proxy_start()
+{
+	export PATH="$PATH:/usr/local/bin"
+	. /usr/lib/qubes/init/functions
+
+	is_templatevm || return
+
+	/usr/sbin/daemon \
+		--syslog \
+		--child-pidfile "$pidfile" \
+		/usr/local/bin/socat \
+			-b65536 \
+			TCP-LISTEN:8082,fork \
+			EXEC:'/usr/local/bin/qrexec-client-vm --use-stdin-socket @default qubes.UpdatesProxy'
+}
+
+load_rc_config $name
+
+run_rc_command $*

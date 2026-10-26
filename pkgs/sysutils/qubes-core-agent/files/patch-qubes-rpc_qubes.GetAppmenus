@@ -1,0 +1,62 @@
+--- qubes-rpc/qubes.GetAppmenus.orig	2026-10-20 18:24:48 UTC
++++ qubes-rpc/qubes.GetAppmenus
+@@ -25,9 +25,18 @@ fi
+     XDG_DATA_DIRS="/usr/local/share/:/usr/share/"
+ fi
+ 
++IS_FREEBSD=false
++if [ "$(uname -s)" = 'FreeBSD' ]; then
++    IS_FREEBSD=true
++fi
++
+ # if read fails for some reason, default to full
+ persistence=$(qubesdb-read /qubes-vm-persistence || echo full)
+-rw_devno=$(stat -c %D /rw)
++if $IS_FREEBSD; then
++    rw_devno=$(stat -f %d /rw)
++else
++    rw_devno=$(stat -c %D /rw)
++fi
+ 
+ apps_dirs_to_consider=( "$XDG_DATA_HOME" )
+ old_IFS="$IFS"
+@@ -40,18 +49,35 @@ for dir in "${apps_dirs_to_consider[@]}"; do
+ for dir in "${apps_dirs_to_consider[@]}"; do
+     if [ "$persistence" = "full" ]; then
+         apps_dirs+=( "$dir/applications" )
+-    elif [ "$persistence" = "rw-only" ] && \
+-            [ "$(stat -c %D "$dir")" = "$rw_devno" ]; then
+-        apps_dirs+=( "$dir/applications" )
++    elif [ "$persistence" = "rw-only" ]; then
++        if $IS_FREEBSD; then
++            _dir="$dir"
++            if [ "$(df -T ${dir} | sed 1d | cut -w -f2)" = 'nullfs' ]; then
++                _dir="$(df ${dir} | sed 1d | cut -w -f1)"
++            fi
++
++            if [ "$(stat -f %d "$_dir")" = "$rw_devno" ]; then
++                apps_dirs+=( "$dir/applications" )
++            fi
++        else
++            if [ "$(stat -c %D "$dir")" = "$rw_devno" ]; then
++                apps_dirs+=( "$dir/applications" )
++            fi
++        fi
+     fi
+ done
+ 
++AWK=awk
++if $IS_FREEBSD; then
++    AWK=gawk
++fi
++
+ for i in "${apps_dirs[@]}"; do
+     case $i in (/*) :;; (*) continue;; esac
+     ([[ -d "$i" ]] && cd "$i" &&
+     # Every filename from “find” will start with “./”, so no need to worry about
+     # option injection.
+-    exec find . -name '*.desktop' -exec awk -b '
++    exec find . -name '*.desktop' -exec "$AWK" -b '
+      BEGINFILE { if (ERRNO) nextfile; entry=""; file = substr(FILENAME, 3); gsub(/\//, "-", file) }
+      /^\[/ { if (tolower($0) != "\[desktop entry\]") nextfile }
+      /^Exec *=/ { entry = entry file ":Exec=qubes-desktop-run " file "\n"; next }

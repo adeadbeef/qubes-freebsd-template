@@ -1,0 +1,119 @@
+#!/bin/bash
+
+# Source Qubes library.
+# shellcheck disable=SC1091
+# . /usr/lib/qubes/init/functions
+set -ueo pipefail
+
+add_link_route () {
+    route add -host "$1" -interface "$2"
+}
+
+add_default_route () {
+    route add 0.0.0.0/0 "$1"
+}
+
+get_mac_from_iface () {
+    local INTERFACE="$1"
+    ifconfig "$INTERFACE" | grep ether | cut -d' ' -f2
+}
+
+readonly netvm_mac=fe:ff:ff:ff:ff:ff
+configure_network () {
+    local MAC="$1"
+    local INTERFACE="$2"
+    local ip="$3"
+    local ip6="$4"
+    local netmask="$5"
+    local netmask6="$6"
+    local gateway="$7"
+    local gateway6="$8"
+    local primary_dns="$9"
+    local secondary_dns="${10}"
+    local custom="${11}"
+
+    ifconfig "$INTERFACE" inet "$ip" netmask "$netmask"
+    if [ -n "$gateway" ]; then
+        add_link_route "$gateway" "$INTERFACE"
+	add_default_route "$gateway" "$INTERFACE"
+    fi
+
+    if [[ "$custom" = false ]]; then
+	arp -s "$gateway" "$netvm_mac"
+    fi
+
+    if [ -z "$primary_dns" ] && [ -n "$gateway" ]; then
+        primary_dns="$gateway"
+    fi
+
+    echo "nameserver $primary_dns" > /etc/resolv.conf
+    echo "nameserver $secondary_dns" >> /etc/resolv.conf
+}
+
+# have_qubesdb || exit 0
+
+ACTION="$1"
+INTERFACE="$2"
+
+if [ -z "$INTERFACE" ]; then
+    echo "Missing INTERFACE argument" >&2
+    exit 1
+fi
+
+while [ ! -e /dev/xen/evtchn ] && [ ! -e /dev/xen/gntdev ] && [ ! -e /dev/xen/privcmd ] && [ ! -e /dev/xen/xenstore ]; do
+    sleep .2
+done
+
+if [ "$ACTION" == "add" ]; then
+    MAC="$(get_mac_from_iface "$INTERFACE")"
+    prefix="/net-config/$MAC/"
+    if [[ -n "$MAC" ]]; then
+        # prefix begins with / so -- is not needed
+        if /usr/local/bin/qubesdb-read "${prefix}custom" >/dev/null 2>&1; then
+            custom=true
+        elif [[ "$?" = '2' ]]; then
+            custom=false
+        else
+            echo "Could not check if ${prefix}custom exists!" >&2
+            exit 1
+        fi
+        if ip4=$(exec /usr/local/bin/qubesdb-read "${prefix}ip" 2>/dev/null); then
+            :
+        elif [[ "$?" = '2' ]]; then
+            prefix=/qubes-
+            ip4=$(exec /usr/local/bin/qubesdb-read "${prefix}ip")
+        else
+            echo "Could not check if /net-config/$MAC/ip exists!" >&2
+            exit 1
+        fi
+        netmask=$(exec /usr/local/bin/qubesdb-read --default=255.255.255.255 "${prefix}netmask")
+        gateway=$(exec /usr/local/bin/qubesdb-read "${prefix}gateway")
+        if ip6=$(exec /usr/local/bin/qubesdb-read "${prefix}ip6" 2>/dev/null); then
+            netmask6=$(exec /usr/local/bin/qubesdb-read --default=128 "${prefix}netmask6")
+            gateway6=$(exec /usr/local/bin/qubesdb-read --default="" "${prefix}gateway6")
+        elif [[ "$?" != '2' ]]; then
+            echo 'Could not check if IPv6 is enabled' >&2
+            exit 1
+        else
+            ip6='' netmask6=128 gateway6=''
+        fi
+
+        primary_dns=$(/usr/local/bin/qubesdb-read /qubes-primary-dns 2>/dev/null) || primary_dns=
+        secondary_dns=$(/usr/local/bin/qubesdb-read /qubes-secondary-dns 2>/dev/null) || secondary_dns=
+
+        if [ -n "$ip4" ]; then
+            configure_network "$MAC" "$INTERFACE" "$ip4" "$ip6" "$netmask" "$netmask6" "$gateway" "$gateway6" "$primary_dns" "$secondary_dns" "$custom"
+
+            pfctl -e -F all -D ext_if="$INTERFACE" -f /usr/lib/qubes/pf.conf
+
+            network=$(qubesdb-read /qubes-netvm-network 2>/dev/null) || network=
+        fi
+    fi
+elif [ "$ACTION" == "remove" ]; then
+    # make sure network is disabled, especially on shutdown, to prevent
+    # leaks when firewall will get stopped too
+    ifconfig "$INTERFACE" destroy 2>/dev/null || :
+else
+    echo "Invalid action '$ACTION'" >&2
+    exit 1
+fi

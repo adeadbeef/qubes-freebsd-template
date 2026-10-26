@@ -1,0 +1,29 @@
+#!/bin/sh
+set -ex
+pw groupadd -n qubes
+pw useradd -n user -G qubes -m -M 700 -w no
+
+DEVFS_CONF_BEGIN_MARK='# Begin qubes-core-agent'
+DEVFS_CONF_END_MARK='# End qubes-core-agent'
+
+sed -i '' \
+	-e ':a' -e 'N' -e '$!ba' \
+	-e "s/\n*$DEVFS_CONF_BEGIN_MARK.*$DEVFS_CONF_END_MARK//" \
+	/etc/devfs.conf
+
+cat >> /etc/devfs.conf <<EOF
+$DEVFS_CONF_BEGIN_MARK
+own xen/evtchn root:qubes
+own xen/gntdev root:qubes
+own xen/xenstore root:qubes
+own xen/privcmd root:qubes
+own input/event0 root:qubes
+own input/event1 root:qubes
+perm xen/evtchn 660
+perm xen/gntdev 660
+perm xen/xenstore 660
+perm xen/privcmd 660
+perm input/event0 660
+perm input/event1 660
+$DEVFS_CONF_END_MARK
+EOF

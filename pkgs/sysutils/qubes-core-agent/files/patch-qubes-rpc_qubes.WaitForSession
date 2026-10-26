@@ -1,0 +1,12 @@
+--- qubes-rpc/qubes.WaitForSession.orig	2026-10-20 18:28:20 UTC
++++ qubes-rpc/qubes.WaitForSession
+@@ -7,6 +7,8 @@ done
+     sleep 0.1
+ done
+ 
+-systemctl --machine="$USERNAME"@.host --user --wait --quiet is-system-running
++if [ "$(uname -s)" != 'FreeBSD' ]; then
++    systemctl --machine="$USERNAME"@.host --user --wait --quiet is-system-running
++fi
+ 
+ exit 0
