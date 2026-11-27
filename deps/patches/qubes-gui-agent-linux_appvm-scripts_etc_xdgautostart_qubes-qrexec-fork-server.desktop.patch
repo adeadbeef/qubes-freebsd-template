@@ -1,0 +1,12 @@
+diff --git a/appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop b/appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop
+index 83086c8..3daade3 100644
+--- a/appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop
++++ b/appvm-scripts/etc/xdgautostart/qubes-qrexec-fork-server.desktop
+@@ -1,6 +1,6 @@
+ [Desktop Entry]
+ Name=qrexec-fork-server
+ Icon=qubes
+-Exec=/usr/bin/qrexec-fork-server
++Exec=/usr/local/bin/qrexec-fork-server
+ Terminal=false
+ Type=Application

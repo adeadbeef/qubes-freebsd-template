@@ -1,0 +1,2 @@
+include/qubes-gui-protocol.h
+include/qubes-xorg-tray-defs.h

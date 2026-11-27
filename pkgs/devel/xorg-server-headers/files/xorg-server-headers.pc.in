@@ -1,0 +1,7 @@
+prefix=%%PREFIX%%
+includedir=${prefix}/include
+
+Name: xorg-server-headers
+Description: The xorg server headers
+Version: 1.0.0
+Cflags: -I${includedir}/xorg

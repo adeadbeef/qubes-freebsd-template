@@ -1,0 +1,24 @@
+--- gui-agent/Makefile.orig	2026-10-26 23:59:08 UTC
++++ gui-agent/Makefile
+@@ -22,8 +22,10 @@ CFLAGS += -I../include/ `pkg-config --cflags vchan` \
+ CC ?= gcc
+ CFLAGS += -I../include/ `pkg-config --cflags vchan` \
+ 	  `pkg-config --cflags dbus-1` -g -Wall -Wextra -Werror -fPIC \
+-	  -Wmissing-prototypes -Wstrict-prototypes -Wold-style-declaration \
+-	  -Wold-style-definition
++	  -Wmissing-prototypes -Wstrict-prototypes
++ifneq ($(shell uname -s),FreeBSD)
++CFLAGS += -Wold-style-declaration -Wold-style-definition
++endif
+ OBJS = vmside.o txrx-vchan.o error.o list.o encoding.o
+ LIBS = -lX11 -lXdamage -lXcomposite -lXcursor -lXfixes `pkg-config --libs vchan` -lqubesdb \
+ 	   -lunistring
+@@ -34,7 +36,7 @@ qubes-gui-runuser: CFLAGS += -g -Wall -Wextra -Werror 
+ 	$(CC) $(LDFLAGS) -pie -g -o qubes-gui $(OBJS) \
+ 		$(LIBS)
+ qubes-gui-runuser: CFLAGS += -g -Wall -Wextra -Werror -pie -fPIC
+-qubes-gui-runuser: LDLIBS += -lpam -lqubesdb -ldbus-1
++qubes-gui-runuser: LDLIBS += -lpam -lqubesdb
+ qubes-gui-runuser: qubes-gui-runuser.c
+ clean:
+ 	rm -f qubes-gui qubes-gui-runuser ./*.o ./*~

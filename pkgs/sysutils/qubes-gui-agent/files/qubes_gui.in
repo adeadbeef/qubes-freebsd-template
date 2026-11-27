@@ -1,0 +1,31 @@
+#!/bin/sh
+#
+#
+
+# PROVIDE: qubes_gui
+# REQUIRE: devfs qubes_sysinit qubes_qrexec_agent
+# KEYWORD: shutdown
+
+. /etc/rc.subr
+
+name="qubes_gui"
+desc="Qubes gui"
+rcvar="${name}_enable"
+command="/usr/local/bin/qubes-gui"
+start_cmd="gui_start"
+pidfile="/var/run/${name}.pid"
+
+: ${qubes_gui_enable:="YES"}
+
+gui_start()
+{
+	local gui_xid="$(/usr/local/bin/qubesdb-read -w /qubes-gui-domain-xid)"
+	/usr/sbin/daemon \
+		--syslog \
+		--child-pidfile "$pidfile" \
+		/usr/bin/env PATH="$PATH":/usr/local/bin DISPLAY=:0 "$command" -d "$gui_xid"
+}
+
+load_rc_config $name
+
+run_rc_command $*

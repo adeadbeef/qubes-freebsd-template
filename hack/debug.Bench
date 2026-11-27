@@ -1,0 +1,27 @@
+#!/bin/sh
+
+bytes="$1"
+if [ -z "$bytes" ]; then
+	echo "usage: $0 BYTES" >&2
+	exit 1
+fi
+
+if [ "$bytes" -le 0 ]; then
+	echo "error: bytes should be positive, got $bytes" >&2
+	exit 2
+fi
+
+PAGE_SIZE=$(pagesize)
+
+if [ $(( bytes % PAGE_SIZE )) -ne 0 ]; then
+	echo "error: bytes should be divisible by the page size (currently $PAGE_SIZE)" >&2
+	exit 3
+fi
+
+if [ "$(uname)" = 'FreeBSD' ]; then
+	fin=/dev/fd/0
+else
+	fin=/proc/self/fd/0
+fi
+
+dd if="$fin" of=/dev/null bs="$PAGE_SIZE" count=$(( bytes / PAGE_SIZE )) status=progress
